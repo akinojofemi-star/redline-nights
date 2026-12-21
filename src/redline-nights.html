@@ -280,7 +280,7 @@ td.t{text-align:right}
       <details class="ctrls" data-tab="set"><summary class="lbl">Controls</summary><div class="keys">
         <span><kbd>← →</kbd> <kbd>A D</kbd></span><span>Steer. The car accelerates by itself, but only you steer it: it turns as hard as you hold the key and runs straight when you let go, on bends and at forks alike. Steer into every bend yourself (the steering sensitivity is in the settings).</span>
         <span><kbd>↓</kbd> <kbd>S</kbd></span><span>Brake. Tap brake while steering to start a drift, on a bend or a straight. Steer into it to tighten, steer the other way to swing into a drift the other way (chain them left-right down a straight), let go to ease out and the car runs straight. Nitro ends a drift, and starting one turns nitro off. Drifting charges nitro.</span>
-        <span><kbd>↓ ↓</kbd></span><span>Double-tap brake for a 360 spin, on the road or in the air: it fills nitro and ends any nitro you're burning. Hit nitro during the spin to keep your speed up. Stack it with a barrel roll for a combo: purple corkscrew ramps always roll you, and clipping the edge of any other ramp with one side of the car tips you into one.</span>
+        <span><kbd>↓ ↓</kbd></span><span>Double-tap brake for a 360 spin, on the road or in the air: it fills nitro and ends any nitro you're burning. Hit nitro during the spin to keep your speed up. Stack it with a barrel roll for a combo: the purple corkscrew ramps roll you.</span>
         <span><kbd>Space</kbd> <kbd>↑</kbd></span><span>Nitro. One tap: yellow nitro, long and steady. Quick double tap: orange pulse, a hard push that works in the air but burns fast. Tap, then tap again in the blue zone: Perfect nitro, the highest top speed (it builds slowly), lasts longest and loses nothing in turns or on rough ground. Double-tap a full bar: Shockwave, the biggest punch for a second and a half, and nobody can knock you down. Once it's burning, more taps change nothing: nitro runs until the bar is empty, or until you drift or spin a 360.</span>
         <span><kbd>Forks</kbd></span><span>Where the road splits, the two roads overlap for a stretch: steer onto whichever one you want from any lane. Nothing steers you either way. The choice locks in at the striped barrier: arrive straddling it and you crash. The shortcut is shorter and tighter; the nitro route is longer but loaded with canisters, pads and ramps.</span>
         <span><kbd>On track</kbd></span><span>Purple corkscrew ramps add speed for as long as you're in the air. Parked cars and buses go flying when you hit them: on nitro it barely slows you, without it you lose a chunk of speed (more for a bus). Blue canisters add nitro. Green pads boost you for free. Barrels slow you; concrete roadblocks wreck you unless you're on nitro.</span>
@@ -1996,7 +1996,8 @@ const GEO={
   wing:new THREE.BoxGeometry(2.04,.07,.5), strut:new THREE.BoxGeometry(.08,.3,.25),
   wheel:new THREE.CylinderGeometry(.38,.38,.32,14).rotateZ(Math.PI/2), light:new THREE.BoxGeometry(.52,.12,.06),
   shadow:new THREE.PlaneGeometry(2.8,5.6).rotateX(-Math.PI/2), van:new THREE.BoxGeometry(2.1,1.7,5.4), vanCab:new THREE.BoxGeometry(2.04,1.0,1.4),
-  flame:new THREE.ConeGeometry(.2,1.6,10,1,true).rotateX(-Math.PI/2).translate(0,0,-.8)
+  flame:new THREE.ConeGeometry(.2,1.6,14,6,true).rotateX(-Math.PI/2).translate(0,0,-.8),
+  flameCore:new THREE.ConeGeometry(.1,1,12,4,true).rotateX(-Math.PI/2).translate(0,0,-.5)
 };
 // small dusk cube map so paint and glass pick up sky and city reflections
 const ENV=(()=>{const faces=[];for(let i=0;i<6;i++){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -2129,9 +2130,11 @@ function makeCar(color,{shape=SEDAN,flames=false}={}){
   const sh=add(g,GEO.shadow,MAT.shadow,0,.04,0);sh.scale.set(W/2,1,S.len/4.5);
   let fl=null;
   if(flames){
-    const fm=new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+    // two flames a pipe: a coloured outer flame and a white-hot core inside it (flameMat: flicker, fade to the tip, and
+    // the bright bands of real afterburner exhaust on Perfect and Shockwave). The core rides inside the outer flame.
+    const fm=flameMat(.2,1.6,0),cm=flameMat(.1,1,1);
     const fx=S.exh.length>=2?[S.exh[0],S.exh[S.exh.length-1]]:[-.45,.45];
-    fl={mat:fm,parts:fx.map(x=>add(body,GEO.flame,fm,x,c+.12,-hl-.1))};
+    fl={mat:fm,core:cm,lvl:0,parts:fx.map(x=>{const o=add(body,GEO.flame,fm,x,c+.12,-hl-.1);o.add(new THREE.Mesh(GEO.flameCore,cm));return o;})};
     fl.parts.forEach(p=>p.scale.set(1,1,0.01));
   }
   const car={g,body,wheels,fl,paint:pm,dim:{h:S.roofH,front:hl}};
@@ -2212,6 +2215,41 @@ const PFX=[[160,false],[96,true]].map(([n,add])=>{const geo=new THREE.BufferGeom
   return {pts,geo,pos,col,al,sz,n,i:0,live:0,life:new Float32Array(n),max:new Float32Array(n),v:new Float32Array(n*3),s0:new Float32Array(n),s1:new Float32Array(n)};});
 const _pc=new THREE.Color();
 const _e1=new V3(),_e2=new V3(),_e3=new V3(); // scratch vectors for emit's arguments (it copies them, so nothing is allocated per puff)
+// the nitro flame's look: uCore 0 is the coloured outer flame, 1 the white-hot core. Noise scrolling down the flame makes
+// it flicker and lick; it fades out toward the tip; on Perfect and Shockwave (uLvl 2, 3) bright bands run down it
+function flameMat(r,len,core){
+  return new THREE.ShaderMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{uCol:{value:new THREE.Color(0xffa020)},uTime:{value:0},uLvl:{value:1},uLen:{value:len},uCore:{value:core},uSeed:{value:Math.random()*50}},
+    vertexShader:`uniform float uLen;varying float vT;varying vec3 vP;varying float vE;void main(){vT=clamp(-position.z/uLen,0.,1.);vP=position;vec4 mv=modelViewMatrix*vec4(position,1.);
+  vE=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform vec3 uCol;uniform float uTime,uLvl,uCore,uSeed;varying float vT;varying vec3 vP;varying float vE;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+void main(){float a=atan(vP.y,vP.x);
+  float fl=n(vec2(a*2.+uSeed,vT*6.-uTime*28.))*.6+n(vec2(a*5.+uSeed,vT*14.-uTime*45.))*.4;
+  float fade=pow(1.-vT,1.6)*(.5+.7*fl)*smoothstep(0.,.06,vT+.02);
+  float dia=uLvl>1.5?.8+.5*smoothstep(.4,1.,sin(vT*34.-uTime*9.))*(1.-vT):1.;
+  // the core burns blue-white (nitrous), the outer flame in the nitro's colour, hottest at the pipe; a flame is a glowing
+  // volume, so its silhouette edges (seen side-on, vE near 0) fade out rather than drawing a hard tube
+  vec3 c=uCore>.5?mix(uCol,vec3(.72,.85,1.),.7):mix(uCol,vec3(1.,.9,.7),.3*pow(1.-vT,3.));
+  float edge=pow(vE,1.4);
+  gl_FragColor=vec4(c*fade*dia*edge*(uCore>.5?.75:.85),1.);}`});
+}
+// nitro at the pipes: a bright burst as it lights, exhaust smoke trailing while it burns, and a backfire (an orange
+// flash and a crackle of pops) as it runs out
+const _exP=new THREE.Vector3(),_exD=new THREE.Vector3(),_exV=new THREE.Vector3();
+const NITRO_COL=[0xffa020,0xffa020,0x3fc8ff,0xb678ff,0xff7a20];
+function exhaustFx(e,kind,lvl,dt){
+  const c=e.car;if(!c||!c.fl)return;_exD.set(0,0,-1).transformDirection(c.body.matrixWorld);
+  for(const f of c.fl.parts){f.getWorldPosition(_exP);
+    if(kind==='ignite'){for(let i=0;i<5;i++)emit(_exP,_exV.copy(_exD).multiplyScalar(6+rnd()*10).add(_e2.set((rnd()-.5)*3,rnd()*2,(rnd()-.5)*3)),.22,.55,.08,NITRO_COL[lvl],true);
+      emit(_exP,_exV.copy(_exD).multiplyScalar(3).add(_e2.set(0,1,0)),.8,.4,1.6,0x7a7c84,false);}
+    else if(kind==='backfire'){for(let i=0;i<3;i++)emit(_exP,_exV.copy(_exD).multiplyScalar(3+rnd()*4),.16,.7,.06,0xff7a20,true);
+      for(let i=0;i<2;i++)emit(_exP,_exV.copy(_exD).multiplyScalar(2).add(_e2.set((rnd()-.5)*1.5,1+rnd(),(rnd()-.5)*1.5)),1+rnd()*.5,.4,1.9,0x505258,false);}
+    else if(rnd()<dt*(e.isPlayer?22:9)){_exP.addScaledVector(_exD,1.1);
+      emit(_exP,_exV.copy(_exD).multiplyScalar(2+rnd()*2).add(_e2.set((rnd()-.5)*1.2,.8+rnd()*1.2,(rnd()-.5)*1.2)),.7+rnd()*.5,.35,1.9,lvl===3?0x8a80a0:0x80828a,false);}
+  }
+}
 function emit(pos,vel,life,s0,s1,color,additive){
   if(GFX.fx<1&&Math.random()>GFX.fx)return; // (lower graphics levels draw a share of the puffs)
   const P=PFX[additive?1:0],i=P.i=(P.i+1)%P.n,j=i*3;if(P.life[i]<=0)P.live++;
@@ -2437,7 +2475,7 @@ function initAudio(){
     AU.o1.connect(AU.f);AU.o2.connect(AU.f);AU.f.connect(AU.eg);AU.eg.connect(AU.master);AU.o1.start();AU.o2.start();
     const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.noise=buf;
     const mk=(type,freq,q)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=ctx.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(AU.master);s.start();return g;};
-    AU.ng=mk('bandpass',1400,.8);AU.wg=mk('lowpass',500,.5);AU.sg=mk('bandpass',3200,3);AU.gg=mk('bandpass',700,.7); // nitro, wind, tyres, gravel
+    AU.ng=mk('bandpass',2400,.6);AU.nr=mk('lowpass',220,.7);AU.wg=mk('lowpass',500,.5);AU.sg=mk('bandpass',3200,3);AU.gg=mk('bandpass',700,.7); // nitro hiss and roar, wind, tyres, gravel
     // electric motor whine / turbo whistle: one sine, its pitch and level set per drivetrain
     AU.o3=ctx.createOscillator();AU.o3.type='sine';AU.tg=ctx.createGain();AU.tg.gain.value=0;AU.o3.connect(AU.tg);AU.tg.connect(AU.master);AU.o3.start();
   }catch(e){AU.ctx=null;}
@@ -2451,6 +2489,21 @@ function sfx(type){
   if(type==='bov'){ // a turbo's blow-off: a short hiss as the throttle shuts
     const s=ctx.createBufferSource();s.buffer=AU.noise;const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=2600;f.Q.value=1.4;const g=ctx.createGain();
     g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);s.connect(f);f.connect(g);g.connect(AU.master);s.start(t,rnd()*1.5);s.stop(t+.35);}
+  if(type==='whoosh'){ // nitro lighting: a rushing sweep up through the band, on a low thump
+    const s=ctx.createBufferSource();s.buffer=AU.noise;const f=ctx.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;
+    f.frequency.setValueAtTime(350,t);f.frequency.exponentialRampToValueAtTime(3200,t+.45);const g=ctx.createGain();
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.22,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+.6);
+    s.connect(f);f.connect(g);g.connect(AU.master);s.start(t,rnd()*1.2);s.stop(t+.65);
+    const o=ctx.createOscillator(),og=ctx.createGain();o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(38,t+.25);
+    og.gain.setValueAtTime(.25,t);og.gain.exponentialRampToValueAtTime(.001,t+.28);o.connect(og);og.connect(AU.master);o.start(t);o.stop(t+.3);}
+  if(type==='pop'){ // a backfire: two to four sharp exhaust pops, each a burst of low noise on a short thud
+    let at=t;const n=2+Math.floor(rnd()*3);
+    for(let k=0;k<n;k++){const v=k?.22+rnd()*.12:.34;
+      const s=ctx.createBufferSource();s.buffer=AU.noise;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=900+rnd()*500;f.Q.value=.8;const g=ctx.createGain();
+      g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.001,at+.07);s.connect(f);f.connect(g);g.connect(AU.master);s.start(at,rnd()*1.5);s.stop(at+.08);
+      const o=ctx.createOscillator(),og=ctx.createGain();o.frequency.setValueAtTime(95,at);o.frequency.exponentialRampToValueAtTime(50,at+.08);
+      og.gain.setValueAtTime(v*.9,at);og.gain.exponentialRampToValueAtTime(.001,at+.09);o.connect(og);og.connect(AU.master);o.start(at);o.stop(at+.1);
+      at+=.06+rnd()*.1;}}
   if(type==='crash'||type==='knock'||type==='shock'||type==='land'){
     const s=ctx.createBufferSource();s.buffer=AU.noise;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=type==='land'?400:1200;const g=ctx.createGain();
     const v=type==='land'?.25:type==='crash'?.6:.45;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+(type==='crash'?.9:.4));s.connect(f);f.connect(g);g.connect(AU.master);s.start(t);s.stop(t+1);
@@ -2477,7 +2530,9 @@ function updateAudio(){
   // the sine: a motor's whine (ev, and a hybrid's at low speed) or a turbo's whistle
   const wh=kind==='ev'?[300+kmh*6,.05]:kind==='hybrid'?[260+kmh*5,.03*clamp(1-kmh/120,0,1)]:kind==='turbo'?[1800+rpm*2600,brk?0:.008*rpm]:[0,0];
   if(wh[1]>0)AU.o3.frequency.setTargetAtTime(wh[0],t,.05);AU.tg.gain.setTargetAtTime(racing?wh[1]:0,t,.08);
-  AU.ng.gain.setTargetAtTime(racing&&!G.paused&&p.nitroLevel?.1+p.nitroLevel*.03:0,t,.08);
+  // nitro: a low exhaust roar under a hiss (Shockwave roars hardest, Perfect hisses brightest)
+  AU.ng.gain.setTargetAtTime(racing&&!G.paused&&p.nitroLevel?.045+(p.nitroLevel===2?.03:.012):0,t,.08);
+  AU.nr.gain.setTargetAtTime(racing&&!G.paused&&p.nitroLevel?(p.nitroLevel===3?.3:.2):0,t,.1);
   AU.wg.gain.setTargetAtTime(racing&&!G.paused?clamp(p.speed/100,0,1)*.12:0,t,.2);
   // tyres: a drift screams; near the grip limit in a hard bend they squeal; dirt crunches under the wheels
   const sq=p.drift?.05:!p.air?clamp(((p.betaAbs||0)-.05)/.1,0,1)*.035:0;
@@ -2970,7 +3025,7 @@ function resetRace(){
   assignRivals();
   rivals.forEach((r,i)=>{r.br=-1;r.bs=0;r.forks={};Object.assign(r,{tank:.2,mistake:0,blockCD:3,bump:0,tactic:undefined,thinkT:rnd()*.5});r.skill=(r.spec.top+player.spec.top)/2-1.2+i*.3;Object.assign(r,{dist:grid[i][0],x:grid[i][1],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,nitroT:0,finished:false,finishTime:0,yaw:0,roll:0,stunt:null,spin:null,padT:0});r.lane=LANES.indexOf(r.x);r.s=mod(r.dist);r.car.body.rotation.set(0,0,0);r.car.body.position.y=0;
     r.out=m==='time';r.elim=false;r.car.g.visible=!r.out;});
-  Object.assign(player,{br:-1,bs:0,forkHint:{},purple:false,dist:-24,x:LANES[2],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,ghost:0,nitro:.35,nitroLevel:0,drift:false,driftAng:0,slipA:0,wallT:0,slideV:0,driftArm:-9,steerS:0,hd:0,hdT:0,lat:0,lng:0,lastSpeed:0,yaw:0,roll:0,straighten:0,stunt:null,spin:null,padT:0,tricks:[],lastBrakeTap:-9,brakeT:0,startTap:null,finished:false,finishTime:0,lastLap:0,stats:newStats(),
+  Object.assign(player,{br:-1,bs:0,forkHint:{},purple:false,dist:-24,x:LANES[2],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,ghost:0,nitro:.35,nitroLevel:0,drift:false,driftAng:0,slipA:0,wallT:0,slideV:0,driftArm:-9,steerS:0,hd:0,hdT:0,lat:0,lng:0,lastSpeed:0,yaw:0,visYaw:0,camYaw:0,hoodYaw:0,roll:0,straighten:0,stunt:null,spin:null,padT:0,tricks:[],lastBrakeTap:-9,brakeT:0,startTap:null,finished:false,finishTime:0,lastLap:0,stats:newStats(),
     elim:false,lapStart:0,lapTimes:[],slipT:0,slip:0,slipOn:false});
   player.s=mod(player.dist);alignToTrack(player,0);player.lat=0;player.lng=0;playerCar.body.rotation.set(0,0,0);playerCar.body.position.y=0;playerCar.body.visible=true;
   resetTraffic();
@@ -3045,17 +3100,16 @@ function showResults(){
 }
 
 // ---------------------------------------------------------------- physics helpers
-// A flat ramp never rolls a car that takes it on all four wheels, whatever the angle. Only when the wheels on one side
-// ride up it while the other side's are still on the road does the car leave the lip tilted, and it rolls toward the
-// low side, as fast as the launch kicks it (WHEEL: the wheels' distance from the car's centre line)
+// A flat ramp never rolls a car, whatever the angle or wherever it meets it (WHEEL: the wheels' distance from the car's
+// centre line, used elsewhere)
 const WHEEL=.8;
 // a twist ramp's barrel roll: as many whole turns as the airtime allows at a car's natural roll rate (about one a second),
 // paced so the last one finishes as the car touches down. More height, more speed, more airtime: more rolls
 const ROLL_RATE=6.2;
 function twistRoll(dir,airT,done=0){const t=Math.max(.35,airT||1),to=Math.PI*2*Math.max(Math.ceil((done+.5)/(Math.PI*2)),Math.round((done+t*ROLL_RATE)/(Math.PI*2)),1);
   return {t:'roll',dir,w:(to-done)/t,fixed:true};}
-function edgeRoll(r,off,vy){const h=r.T.w/2,onL=Math.abs(off-WHEEL)<h,onR=Math.abs(off+WHEEL)<h;
-  return onL!==onR?{t:'roll',dir:Math.sign(off)||1,w:.25*(vy||10)}:{t:'jump'};}
+// (a normal ramp is always a straight jump, wherever the car meets it: only the purple corkscrews roll it)
+function edgeRoll(r,off,vy){return {t:'jump'};}
 function rampStep(e,dt){
   if(e.air){
     const y0=e.y;e.vy-=GRAV*dt;e.y+=e.vy*dt;e.airT+=dt;
@@ -3093,7 +3147,7 @@ function startSpin(dir){
 }
 function brakeTap(){
   const p=player;if(G.mode!=='race'||G.paused)return;const now=G.raceTime;
-  if(now-p.lastBrakeTap<.3){p.lastBrakeTap=-9;startSpin(steerIn()||(p.vx>.5?1:p.vx<-.5?-1:1));}else{p.lastBrakeTap=now;p.driftArm=now;}
+  if(now-p.lastBrakeTap<.3){p.lastBrakeTap=-9;startSpin(steerIn()||(p.vx>.5?1:p.vx<-.5?-1:1));}else{p.lastBrakeTap=now;p.driftArm=now;if(p.nitroLevel)nitroOff();} // braking (or drifting) ends the nitro
 }
 function trickPayout(list,T){
   const p=player,spins=list.filter(x=>x==='360').length,rolls=list.filter(x=>x==='BARREL ROLL').length,n=list.length;
@@ -3215,7 +3269,7 @@ function carPhysics(p,dt,steer,brake,racing){
   // controls: steering eases in and out; the autopilot (race finished) steers itself back to a lane
   if(G.mode==='finish'){const look=20+Math.hypot(p.wvx,p.wvz)*.4;sampleAt(p.br,posOf(p)+look);const ax=TS.p.x+TS.r.x*(p.autoX||0)-wx,az=TS.p.z+TS.r.z*(p.autoX||0)-wz;
     const hx=Math.cos(p.psi),hz=Math.sin(p.psi),ang=Math.atan2(hx*az-hz*ax,hx*ax+hz*az);steer=clamp(ang*3,-1,1);}
-  p.steerS+=(steer-p.steerS)*Math.min(1,(Math.abs(steer)>Math.abs(p.steerS)?12*(.6+.4*STEER):14)*dt);
+  p.steerS+=(steer-p.steerS)*Math.min(1,(Math.abs(steer)>Math.abs(p.steerS)?12*(.6+.4*STEER):14)*(p.drift?.45:1)*dt); // (in a drift the wheel is heavier: it winds on slower)
   // drift: tap brake while steering (or steer just after the tap). The rear tyres let go and the slide is held at the
   // angle you steer for, on a bend or a straight alike: into the slide holds or tightens it, steering the other way swings
   // the car into a drift the other way (so you can chain left-right-left down a straight), and letting go eases it out
@@ -3223,10 +3277,10 @@ function carPhysics(p,dt,steer,brake,racing){
   const u0=p.wvx*Math.cos(p.psi)+p.wvz*Math.sin(p.psi);
   if(!brake)p.driftLock=false;
   if(racing&&!p.drift&&!p.driftLock&&steer!==0&&u0>32&&!p.air&&!p.spin&&(brake||G.raceTime-p.driftArm<.3)){
-    const dd=Math.sign(steer);p.drift=true;p.driftDir=dd;p.driftT=0;p.flipT=0;p.noSteerT=0;p.driftArm=-9;p.betaT=-dd*.68;p.yawR+=dd*2.3;if(p===player)nitroOff();}
+    const dd=Math.sign(steer);p.drift=true;p.driftDir=dd;p.driftT=0;p.flipT=0;p.noSteerT=0;p.driftArm=-9;p.betaT=-dd*.68;p.yawR+=dd*2.3/(.55+.45*sp.mass);p.svy=(p.svy||0)-1.2*(.7+.3*sp.mass);if(p===player)nitroOff();} // (the kick: a heavier car swings out slower and squats harder)
   let into=p.drift?steer*p.driftDir:0;
   if(p.drift){p.driftT+=dt;p.noSteerT=steer?0:(p.noSteerT||0)+dt;
-    if(into<0&&p.driftT-(p.flipT||0)>.2){ // swing over into a drift the other way
+    if(into<0&&p.steerS*p.driftDir<-.5&&p.driftT-(p.flipT||0)>.35){ // swing over into a drift the other way (a firm counter-steer, not a flick)
       p.driftDir=Math.sign(steer);p.flipT=p.driftT;p.betaT=-p.betaT;p.yawR+=p.driftDir*.9;into=1;}
     const want=into>0?(brake?.8:.68):Math.max(0,Math.abs(p.betaT)-2.6*dt);
     p.betaT=-p.driftDir*(into>0?lerp(Math.abs(p.betaT),want,Math.min(1,8*dt)):want);}
@@ -3252,12 +3306,12 @@ function carPhysics(p,dt,steer,brake,racing){
       let dpsi=Math.atan2(p.wvz,p.wvx)-p.psi;dpsi=Math.atan2(Math.sin(dpsi),Math.cos(dpsi));p.yawR=dpsi*3+p.steerS*.4;
       p.wvx+=hx*fx*h;p.wvz+=hz*fx*h;p.psi+=p.yawR*h;wx+=p.wvx*h;wz+=p.wvz*h;continue;}
     if(p.straighten>0){ // a drift cut short by nitro: the car's line turns as hard as you steer (as when gripping), and
-      // the nose eases round onto it, never faster than about 90 degrees a second, so the slide unwinds smoothly in about
-      // half a second. Speed is kept but for a little scrub while it's still sideways, so the nitro pushes the car on.
+      // the nose snaps round onto it, up to about 180 degrees a second, so the slide unwinds in about a quarter of a
+      // second. Speed is kept but for a little scrub while it's still sideways, so the nitro pushes the car on.
       const vA=Math.atan2(p.wvz,p.wvx),V0=Math.hypot(p.wvx,p.wvz);let d=vA-p.psi;d=Math.atan2(Math.sin(d),Math.cos(d));
       const lim=(4.5+.0006*u*u)*(.8+.2*hand)*9.8*g*1.05/Math.max(u,4);
       const rT=clamp(p.steerS*2.6*STEER*(.85+.15*hand)/(1+Math.max(0,u)/50),-lim,lim);
-      p.yawR+=(rT+clamp(d*4,-1.6,1.6)-p.yawR)*(1-Math.exp(-10*h));p.psi+=p.yawR*h;
+      p.yawR+=(rT+clamp(d*7,-3.2,3.2)-p.yawR)*(1-Math.exp(-10*h));p.psi+=p.yawR*h;
       const nv=vA+rT*h,V1=V0*(1-.5*d*d*h);
       p.wvx=Math.cos(nv)*V1+Math.cos(p.psi)*fx*h;p.wvz=Math.sin(nv)*V1+Math.sin(p.psi)*fx*h;
       wx+=p.wvx*h;wz+=p.wvz*h;beta=d;p.delta=0;continue;}
@@ -3272,9 +3326,12 @@ function carPhysics(p,dt,steer,brake,racing){
     if(p.drift){ // sliding: the tyres no longer point where the car goes. The line turns only as hard as you steer into
       // the slide (tighter than grip allows), and runs straight when you let go; the slide itself scrubs off speed
       const into2=p.steerS*p.driftDir;
-      wT=p.driftDir*Math.max(0,into2)*3.4*STEER*(.85+.15*hand)/(1+Math.max(0,u)/50);
+      // the slide carries the car round: while the body is out, its line keeps curving toward the drift even off the
+      // steering (so it never skates straight on sideways), fading as the car straightens
+      const carry=.3*Math.min(1,Math.abs(p.betaT)/.68);
+      wT=p.driftDir*(carry+Math.max(0,into2))*2.4*STEER*(.85+.15*hand)/(1+Math.max(0,u)/50);
       const capD=mu*1.05*1.3,aLat=clamp(V*wT,-capD,capD),vl=Math.max(V,1);
-      pathAx=-p.wvz/vl*aLat;pathAz=p.wvx/vl*aLat;
+      pathAx=-p.wvz/vl*aLat;pathAz=p.wvx/vl*aLat;latSum+=aLat*1.25; // (the body leans out of the slide)
       const bb=Math.atan2(w,Math.max(u,1));
       const scrub=(6+30*bb*bb)*(.55+.45*g);pathAx-=p.wvx/vl*scrub;pathAz-=p.wvz/vl*scrub; // (a slide on a loose surface scrubs off less)fx*=Math.max(.3,Math.cos(bb));
     }else{ // gripping: the tyres pull the car's path in line with its nose, up to the grip limit; past it the car slides
@@ -3283,7 +3340,7 @@ function carPhysics(p,dt,steer,brake,racing){
     beta=Math.atan2(w,Math.max(u,1));
     if(p.drift){
       // the body swings out to the slide angle and holds it there (a PD on the sideslip, relative to the line's turn)
-      yawAcc=75*(beta-p.betaT)-17*(p.yawR-wT);
+      yawAcc=(75*(beta-p.betaT)-17*(p.yawR-wT))/(.55+.45*sp.mass); // (a heavier car swings slower)
     }else{
       // grip driving: the car turns only as hard as you steer, and with no input it runs straight, wherever the road
       // goes. Full lock is about as hard as the tyres can take at any speed (gentler as speed rises). The car rotates
@@ -3642,11 +3699,20 @@ function poseRacer(e,dt){
   if(e.settle){const k=clamp(e.settle.t/.5,0,1);roll+=e.settle.a*(1-k)*(1-k);}
   if(e.spin){const k=clamp(e.spin.t/e.spin.dur,0,1);yaw-=(k<.5?2*k*k:1-Math.pow(2-2*k,2)/2)*Math.PI*2*e.spin.dir;}
   b.rotation.set(pitch,yaw,roll);
-  const spin=e.speed*dt/.38;c.wheels.forEach(w=>w.rotation.x+=spin);
+  // wheels roll with the car, but never shown faster than about 2 turns a second: any faster and, frame by frame, the
+  // rims strobe and look stopped (as wagon wheels do on film)
+  const spin=Math.sign(e.speed)*Math.min(Math.abs(e.speed)/.38,12)*dt;c.wheels.forEach(w=>w.rotation.x+=spin);
   if(c.fl){
     const lvl=e.isPlayer?e.nitroLevel:(e.nitroT>0?1:0);const tgt=lvl?(.9+lvl*.25)*(0.8+Math.random()*.4):0.01;
     c.fl.parts.forEach(f=>{f.scale.z=lerp(f.scale.z,tgt,.4);f.visible=f.scale.z>.05;});
-    c.fl.mat.color.setHex(lvl===3?0xb678ff:lvl===2?0x3fc8ff:0xffa020);
+    const col=lvl===3?0xb678ff:lvl===2?0x3fc8ff:0xffa020;
+    for(const m of [c.fl.mat,c.fl.core]){m.uniforms.uCol.value.setHex(col);m.uniforms.uTime.value=G.t;m.uniforms.uLvl.value=lvl;}
+    const was=c.fl.lvl;c.fl.lvl=lvl;
+    if(G.mode==='race'||G.mode==='finish'){
+      if(lvl&&!was){exhaustFx(e,'ignite',lvl,dt);if(e.isPlayer)sfx('whoosh');}
+      else if(!lvl&&was){exhaustFx(e,'backfire',was,dt);if(e.isPlayer)sfx('pop');}
+      else if(lvl&&dt>0&&Math.abs(wrapD(e.s,player.s))<160)exhaustFx(e,'smoke',lvl,dt);
+    }
   }
   if(e.isPlayer)b.visible=e.ghost>0?(Math.floor(G.t*14)%2===0):true;
   if(e.remote&&e.netRot){b.rotation.set(e.netRot[0],e.netRot[1],e.netRot[2]);b.position.y=e.netBy;}
@@ -3739,10 +3805,21 @@ function cameraFollow(dt){
   // a tall (portrait phone) screen keeps the side-to-side view of a 1.3:1 one, so the road isn't cropped to the car
   if(camera.aspect<1.15)fov=Math.min(96,2*Math.atan(Math.tan(fov*Math.PI/360)*1.15/camera.aspect)*180/Math.PI);camera.fov=lerp(camera.fov,fov,1-Math.exp(-dt*4));camera.updateProjectionMatrix();
 }
+// the showroom camera: a steady three-quarter view of the car on its stand, drifting a touch so the picture lives
 function cameraAttract(dt){
-  const t=G.t*.35,c=playerCar.g.position;sample(player.s);
-  camera.position.copy(c).addScaledVector(TS.f,Math.cos(t)*10.5).addScaledVector(TS.r,Math.sin(t)*10.5).addScaledVector(TS.u,2.6+Math.sin(t*.6)*.8);
-  camera.lookAt(c.x,c.y+.8,c.z);camera.fov=50;camera.updateProjectionMatrix();
+  const t=.75+Math.sin(G.t*.2)*.12,c=playerCar.g.position;sample(player.s);
+  camera.position.copy(c).addScaledVector(TS.f,Math.cos(t)*8.4).addScaledVector(TS.r,Math.sin(t)*8.4).addScaledVector(TS.u,2.3+Math.sin(G.t*.13)*.25);
+  camera.lookAt(c.x,c.y+STAND_H+.7,c.z);camera.fov=50;camera.updateProjectionMatrix();
+}
+// the stand the showroom car turns on: a dark disc with a glowing rim, on the road just past the start line
+const SHOW_D=18,STAND_H=.32;let STAND=null;
+function showStand(on){
+  if(!on){if(STAND)STAND.visible=false;return;}
+  if(!STAND){STAND=new THREE.Group();
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(3.3,3.5,STAND_H,64),new THREE.MeshStandardMaterial({color:0x1a1c22,metalness:.6,roughness:.35}));top.position.y=STAND_H/2;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.05,8,96),new THREE.MeshBasicMaterial({color:0xffb02e}));ring.rotation.x=Math.PI/2;ring.position.y=STAND_H-.02;
+    STAND.add(top,ring);scene.add(STAND);}
+  STAND.visible=true;STAND.position.copy(playerCar.g.position);STAND.quaternion.copy(playerCar.g.quaternion);
 }
 // shift the projection so the showroom car sits beside the menu instead of under it
 function setViewShift(on){
@@ -3811,11 +3888,13 @@ function update(dt){
   if(G.mode==='menu'){
     traffic.forEach(t=>t.car.g.visible=false);
     G.attractS+=26*dt;updateParts(dt);updateWeather(dt);updateProps(dt);
-    for(const r of rivals){r.x=LANES[rivals.indexOf(r)%4];r.dist=G.attractS+70+rivals.indexOf(r)*14;r.s=mod(r.dist);r.y=0;r.vx=0;r.speed=26;r.wreck=0;r.nitroT=0;poseRacer(r,dt);}
-    player.dist=G.attractS+45;player.s=mod(player.dist);player.x=LANES[2];player.vx=0;player.visYaw=0;player.delta=0;player.y=0;player.speed=26;player.nitroLevel=0;player.ghost=0;player.wreck=0;poseRacer(player,dt);cameraAttract(dt);
-    // in menu, cruise the showcase cars along with the camera
+    // the showroom: your car parked on a stand just past the start line, slowly turning; the other cars stay off stage
+    for(const r of rivals)if(r.car)r.car.g.visible=false;
+    player.dist=SHOW_D;player.s=mod(player.dist);player.br=-1;player.x=0;player.vx=0;player.visYaw=(G.t*.4)%(Math.PI*2);player.delta=0;player.y=STAND_H;player.sy=0;player.svy=0;player.speed=0;player.lat=0;player.lng=0;player.nitroLevel=0;player.ghost=0;player.wreck=0;poseRacer(player,dt);
+    showStand(true);cameraAttract(dt);
     return;
   }
+  showStand(false);
   if(G.mode==='countdown'){
     // multiplayer counts down to a moment on the room's shared clock, so everyone gets the green light together
     G.countdown=MP.startAt?(MP.startAt-netNow())/1000:G.countdown-dt;
