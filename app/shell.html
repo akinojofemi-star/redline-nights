@@ -44,10 +44,8 @@ button.on{background:var(--ok);color:var(--ink);border-color:var(--ok)}
 .bigcode{font:900 italic 56px/1 var(--f-display);letter-spacing:.12em;color:var(--nitro)}
 .msg{margin-top:10px;font-size:14px;color:var(--dim)}
 .msg.err{color:var(--danger)}
-.paints{display:flex;flex-wrap:wrap;gap:6px}
 .steer{display:grid;grid-template-columns:1fr 3.2em;gap:12px;align-items:center}.steer input{accent-color:#ffb02e;width:100%}.steer b{text-align:right}
-.paints button{width:28px;height:28px;padding:0;border:2px solid rgba(255,255,255,.25)}
-.paints button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.step{display:flex;border:1px solid var(--line);align-items:center;height:40px}.step button{height:38px;border:0;padding:0 14px;font-size:20px}.step input{flex:1;min-width:0;width:44px;height:38px;border:0;background:none;text-align:right;padding:0;appearance:textfield;-moz-appearance:textfield}.step input::-webkit-inner-spin-button{appearance:none}.step em{flex:1;font-style:normal;padding-left:6px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .check{display:flex;align-items:center;gap:8px;font-size:14px}
 .check input{width:18px;height:18px}
@@ -62,15 +60,16 @@ button.on{background:var(--ok);color:var(--ink);border-color:var(--ok)}
 .wifi svg{display:block;width:120px;height:120px;background:#fff}
 .wifi b{color:var(--hud);font-size:16px;letter-spacing:.04em;user-select:all}
 .steps{margin:8px 0 0;padding-left:20px;color:var(--dim);font-size:13px;line-height:1.6}
+button:focus-visible,input:focus-visible{outline:2px solid var(--perfect);outline-offset:3px}
 </style></head>
 <body>
-<iframe id="game" title="Racing Heritage" allow="autoplay; fullscreen"></iframe>
+<iframe id="game" title="Racing Heritage" allow="autoplay; fullscreen; gamepad"></iframe>
 <div id="lobby"><div class="card" id="card"></div></div>
 <script>
 (() => {
 'use strict';
 // ---------------------------------------------------------------- state
-const VER = '1.12';                           // multiplayer protocol: only matching versions can play together
+const VER = '1.13';                           // multiplayer protocol: only matching versions can play together
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const APP = !!window.rn;                     // inside the desktop app (LAN hosting available)
@@ -83,7 +82,7 @@ const inviteLink = code => (APP ? WEB_URL : location.origin + location.pathname.
 const AI_NAMES = ['Vega', 'Kaito', 'Rook', 'Mila', 'Dax'];
 const S = {
   screen: 'home', name: store.get('rn-name') || 'Driver' + Math.floor(100 + Math.random() * 900),
-  car: store.get('rn-mp-car') || 'p911', paint: +(store.get('rn-mp-paint') || 0), ready: false,
+  car: store.get('rn-mp-car') || 'p911', paint: +(store.get('rn-paint') || 0) || 0, ready: false,
   info: null,                                 // cars, paints and maps, from the game when it loads
   lan: new Map(),                             // LAN games heard on the network
   net: null,                                  // the connection (host hub or client)
@@ -113,7 +112,7 @@ addEventListener('message', e => {
   if (e.source !== frame.contentWindow) return;
   const m = e.data; if (!m || typeof m !== 'object') return;
   if (m.t === 'ready') {
-    S.info = { cars: m.cars, paints: m.paints, maps: m.maps };
+    S.info = { cars: m.cars, paints: m.paints, maps: m.maps, aiKits: m.aiKits || [] };
     if (!S.info.cars.some(c => c.id === S.car)) S.car = S.info.cars[0].id;
     if (S.net && S.net.room) toGame({ t: 'clock', off: S.net.room.off });
     if (S.pendingStart) { const c = S.pendingStart; S.pendingStart = null; toGame({ t: 'start', cfg: c }); }
@@ -125,6 +124,7 @@ addEventListener('message', e => {
     if (S.net.isHost) hubLoaded('H'); else S.net.send({ t: 'loaded', race: S.raceId });
   }
   else if (m.t === 'lobby') { S.screen = S.net ? 'lobby' : 'home'; show(true); if (S.net && S.net.isHost) { S.net.racing = false; broadcastLobby(); } render(); }
+  else if (m.t === 'kit') { S.car = m.car; S.paint = m.paint | 0; if (S.screen !== 'garage') return; show(true); go(S.net ? 'lobby' : 'home'); carChanged(); }   // back from the garage
   else if (m.t === 'st' || m.t === 'fin' || m.t === 'ev') {      // our own car's news: share it
     if (!S.net) return;
     const out = Object.assign({}, m, { id: m.id || S.net.myId, byName: S.name });
@@ -180,7 +180,7 @@ function hostGame(kind) {
   hub.sendTo = (id, d) => hub.room && hub.room.send(id, d);
   hub.broadcast = (d, except) => hub.room && hub.room.send('*', d, except);
   hub.close = () => { if (hub.room) hub.room.close(); if (kind === 'lan' && APP) { rn.hostStop(); wifiOff(); S.wifi.err = ''; clearInterval(hub.ipTimer); } };
-  hub.players.set('H', { id: 'H', name: S.name, car: S.car, paint: S.paint, ready: true, host: true });
+  hub.players.set('H', { id: 'H', name: S.name, car: S.car, paint: S.paint, kit: myKit(), ready: true, host: true });
   S.net = hub; S.lobby = null; go('lobby');
   const h = forNet(hub, {
     onWelcome: () => { if (kind === 'lan') rn.hostUpdate(beaconInfo()); render(); },
@@ -361,11 +361,11 @@ function hubMsg(id, d) {
     if (d.v !== VER) { hub.sendTo(id, { t: 'closed', why: 'Version mismatch: the host has ' + VER + ', you have ' + d.v + '. Everyone needs the same version.' }); return; }
     if (hub.players.size >= 6 && !hub.players.has(id)) { hub.sendTo(id, { t: 'closed', why: 'That game is full (6 drivers).' }); return; }
     hub.clients.add(id);
-    if (!hub.players.has(id)) hub.players.set(id, { id, name: String(d.name || 'Driver').slice(0, 16), car: d.car, paint: d.paint | 0, ready: false });
+    if (!hub.players.has(id)) hub.players.set(id, { id, name: String(d.name || 'Driver').slice(0, 16), car: d.car, paint: d.paint | 0, kit: kitOf(d), ready: false });
     broadcastLobby();
   } else if (d.t === 'me') {
     const p = hub.players.get(id); if (!p) return;
-    Object.assign(p, { name: String(d.name || p.name).slice(0, 16), car: d.car, paint: d.paint | 0, ready: !!d.ready });
+    Object.assign(p, { name: String(d.name || p.name).slice(0, 16), car: d.car, paint: d.paint | 0, kit: kitOf(d), ready: !!d.ready });
     broadcastLobby();
   } else if (d.t === 'loaded') {
     if (hub.race && d.race === hub.race.cfg.race) hubLoaded(id);
@@ -381,15 +381,15 @@ function hubLeave(id) {
 }
 function hostStart() {
   const hub = S.net; if (!hub || !hub.isHost) return;
-  hub.players.get('H').car = S.car; hub.players.get('H').paint = S.paint;
+  hub.players.get('H').car = S.car; hub.players.get('H').paint = S.paint; hub.players.get('H').kit = myKit();
   const humans = [...hub.players.values()];
   const cls = (S.info.cars.find(c => c.id === S.car) || {}).cls;
   const pool = S.info.cars.filter(c => c.cls === cls);
   const ai = [];
   for (let i = 0; i < Math.min(settings.ai, 6 - humans.length); i++)
-    ai.push({ id: 'ai' + i, name: AI_NAMES[i], car: pool[(i + 1) % pool.length].id, paint: (i * 3 + 2) % S.info.paints.length, ai: true });
+    ai.push({ id: 'ai' + i, name: AI_NAMES[i], car: pool[(i + 1) % pool.length].id, paint: (i * 3 + 2) % S.info.paints.length, kit: S.info.aiKits[(i * 3 + 2) % S.info.paints.length], ai: true });
   const cfg = { map: settings.map, laps: settings.laps, rules: { slip: settings.slip, contact: settings.contact, knock: settings.knock },
-    players: humans.map(p => ({ id: p.id, name: p.name, car: p.car, paint: p.paint })).concat(ai) };
+    players: humans.map(p => ({ id: p.id, name: p.name, car: p.car, paint: p.paint, kit: p.kit })).concat(ai) };
   cfg.race = Date.now();
   const race = hub.race = { cfg, loaded: new Set(), go: false };
   hub.racing = true;
@@ -442,8 +442,8 @@ function joinRoom(kind, target, label) {
     onDrop: () => fail(online ? 'Lost the connection to the game server.' : 'Lost the connection to the host.')
   }));
 }
-const helloMsg = () => ({ t: 'hello', v: VER, name: S.name, car: S.car, paint: S.paint });
-function sendMe() { if (S.net && !S.net.isHost) S.net.send({ t: 'me', name: S.name, car: S.car, paint: S.paint, ready: S.ready }); }
+const helloMsg = () => ({ t: 'hello', v: VER, name: S.name, car: S.car, paint: S.paint, kit: myKit() });
+function sendMe() { if (S.net && !S.net.isHost) S.net.send({ t: 'me', name: S.name, car: S.car, paint: S.paint, kit: myKit(), ready: S.ready }); }
 function clientMsg(from, d) {
   if (!d) return;
   if (d.t === 'st' || d.t === 'fin' || d.t === 'ev') return toGame(stamp(from, d));
@@ -483,10 +483,14 @@ if (APP) rn.onLanHost(h => {
 setInterval(() => { let ch = false; for (const [k, h] of S.lan) if (Date.now() - h.seen > 4000) { S.lan.delete(k); ch = true; } if (ch && S.screen === 'home') renderLan(); }, 1500);
 
 // ---------------------------------------------------------------- screens
-function go(screen) { S.screen = screen; render(); }
+function go(screen) { S.screen = screen; render(); if (screen === 'lobby') toGame({ t: 'show', car: S.car }); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const mapName = id => ((S.info && S.info.maps.find(m => m.id === id)) || { name: id }).name;
 const carName = id => ((S.info && S.info.cars.find(c => c.id === id)) || { name: id }).name;
+// each car's build is kept by the game (same storage), and travels as a short string that starts with the paint colour
+const myKit = () => store.get('rn-kit-' + S.car) || '';
+const kitOf = d => typeof d.kit === 'string' ? d.kit.slice(0, 90) : '';
+const carHex = p => /^[0-9a-f]{6}\./.test(p.kit || '') ? '#' + p.kit.slice(0, 6) : paintHex(p.paint);
 const paintHex = i => S.info ? S.info.paints[(i | 0) % S.info.paints.length][1] : '#888';
 
 // the chosen car's stats, the same bars as the game's own menu (the game sends them with its car list)
@@ -565,13 +569,13 @@ function lobbyHTML() {
       + '<br>Friends in a browser: open <b>' + net.lanIPs.map(ip => 'http://' + esc(ip) + ':47800').join('</b> or <b>') + '</b>' : 'Starting…'}</div>
     ${APP ? wifiHTML(ready) : ''}`;
   else head = `<div class="lbl">${net.kind === 'online' ? 'Online · room ' + esc(net.label) : 'LAN · ' + esc(net.label)}</div><div class="row hint">${pingTag}</div>`;
-  const plist = players.map(p => `<div class="item"><span class="sw" style="background:${paintHex(p.paint)}"></span>
+  const plist = players.map(p => `<div class="item"><span class="sw" style="background:${carHex(p)}"></span>
     <div class="grow"><b>${esc(p.name)}${p.id === net.myId ? ' (you)' : ''}</b><small>${esc(carName(p.car))}</small></div>
     ${p.host ? '<span class="pill hosttag">HOST</span>' : p.ready ? '<span class="pill ready">READY</span>' : '<span class="pill wait">PICKING</span>'}</div>`).join('');
   const st = settings;
   const setHTML = host ? `<div class="lbl">Race</div>
     <div class="grid2"><select id="map">${(S.info ? S.info.maps : []).map(m => `<option value="${m.id}" ${m.id === st.map ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
-    <select id="laps">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === st.laps ? 'selected' : ''}>${n} lap${n > 1 ? 's' : ''}</option>`).join('')}</select>
+    <span class="step"><button id="lapsDn" aria-label="One lap fewer">−</button><input id="laps" type="number" inputmode="numeric" min="1" max="99" value="${st.laps}" aria-label="Number of laps"><em>lap${st.laps > 1 ? 's' : ''}</em><button id="lapsUp" aria-label="One lap more">+</button></span>
     <select id="ai">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === st.ai ? 'selected' : ''}>${n ? n + ' AI rival' + (n > 1 ? 's' : '') : 'No AI rivals'}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:10px;gap:18px">
       <label class="check"><input type="checkbox" id="slip" ${st.slip ? 'checked' : ''}>Slipstream</label>
@@ -585,7 +589,7 @@ function lobbyHTML() {
   <div class="grid2"><select id="cls">${classes.map(k => `<option ${k === myCls ? 'selected' : ''}>${k}</option>`).join('')}</select>
   <select id="car">${cars.filter(c => c.cls === myCls).map(c => `<option value="${c.id}" ${c.id === S.car ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
   ${carStats(cars.find(c => c.id === S.car))}
-  <div class="lbl">Paint</div><div class="paints" id="paints">${(S.info ? S.info.paints : []).map(([n, h], i) => `<button title="${esc(n)}" style="background:${h}" aria-pressed="${i === S.paint}" data-p="${i}"></button>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button id="garage" ${S.info ? '' : 'disabled'}><span class="sw" style="display:inline-block;width:14px;height:14px;margin-right:9px;vertical-align:-3px;background:${carHex({ kit: myKit(), paint: S.paint })}"></span>Customise</button><span class="hint" style="margin:0">Paint, stripes, carbon, spoilers, wheels and tyres.</span></div>
   <div class="lbl">Steering sensitivity</div><div class="steer"><input type="range" id="steer" min="50" max="160" step="10" value="${steerPct()}"><b id="steerVal">${steerPct()}%</b></div>
   <div class="row" style="margin-top:22px">
     ${host ? `<button class="go" id="start" ${S.info ? '' : 'disabled'}>START RACE</button>` : `<button class="${S.ready ? 'on' : ''}" id="ready">${S.ready ? 'Ready' : 'I’m ready'}</button><span class="hint">${racing ? 'A race is on: you’ll join the next one.' : 'Waiting for the host to start.'}</span>`}
@@ -594,6 +598,7 @@ function lobbyHTML() {
 }
 // shared with the game (same storage key), which picks up a change straight away, even mid-race
 const steerPct = () => Math.round(Math.min(1.6, Math.max(.5, +(store.get('rn-steer') || 1) || 1)) * 100);
+let carChanged = () => {};
 function wire() {
   const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
   on('name', 'oninput', e => { S.name = e.target.value.trim() || 'Driver'; store.set('rn-name', S.name); });
@@ -625,16 +630,20 @@ function wire() {
   on('fs', 'onclick', toggleFullscreen);
   const setChanged = () => { store.set('rn-mp-settings', JSON.stringify(settings)); broadcastLobby(); };
   on('map', 'onchange', e => { settings.map = e.target.value; setChanged(); });
-  on('laps', 'onchange', e => { settings.laps = +e.target.value; setChanged(); });
+  const setLaps = n => { settings.laps = Math.max(1, Math.min(99, Math.round(n) || 3)); setChanged(); };
+  on('laps', 'onchange', e => setLaps(+e.target.value));
+  on('laps', 'onkeydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  on('lapsDn', 'onclick', () => setLaps(settings.laps - 1));
+  on('lapsUp', 'onclick', () => setLaps(settings.laps + 1));
   on('ai', 'onchange', e => { settings.ai = +e.target.value; setChanged(); });
   for (const k of ['slip', 'contact', 'knock']) on(k, 'onchange', e => { settings[k] = e.target.checked; setChanged(); });
-  const carChanged = () => {
-    store.set('rn-mp-car', S.car); store.set('rn-mp-paint', String(S.paint));
-    if (S.net && S.net.isHost) { const me = S.net.players.get('H'); me.car = S.car; me.paint = S.paint; me.name = S.name; broadcastLobby(); } else { sendMe(); render(); }
+  carChanged = () => {
+    store.set('rn-mp-car', S.car); toGame({ t: 'show', car: S.car }); 
+    if (S.net && S.net.isHost) { const me = S.net.players.get('H'); me.car = S.car; me.paint = S.paint; me.kit = myKit(); me.name = S.name; broadcastLobby(); } else { sendMe(); render(); }
   };
   on('cls', 'onchange', e => { const c = S.info.cars.find(c => c.cls === e.target.value); if (c) { S.car = c.id; carChanged(); } });
   on('car', 'onchange', e => { S.car = e.target.value; carChanged(); });
-  const paints = $('paints'); if (paints) paints.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { S.paint = +b.dataset.p; carChanged(); });
+  on('garage', 'onclick', () => { S.screen = 'garage'; show(false); toGame({ t: 'garage', car: S.car }); frame.focus(); });
   on('ready', 'onclick', () => { S.ready = !S.ready; sendMe(); render(); });
   on('start', 'onclick', hostStart);
   on('wifiOn', 'onclick', wifiOn);
@@ -647,6 +656,20 @@ function wire() {
 // ---------------------------------------------------------------- boot: the game's showroom runs behind the lobby
 loadGame(store.get('rn-map') || 'city', true);
 render();
+// controllers in the lobby: stick or D-pad moves between the buttons, A presses, B leaves the field (the game handles its own)
+{ let was = [], dir = 0, rep = 0;
+  setInterval(() => {
+    if ($('lobby').hidden || document.hidden) { was = null; return; }
+    let gp = null; try { gp = [...navigator.getGamepads()].find(g => g && g.connected); } catch (e) {}
+    if (!gp) return;
+    const now = gp.buttons.map(b => b.pressed), ax = gp.axes, old = was || now, hit = i => now[i] && !old[i]; was = now;
+    const d = now[13] || now[15] || ax[1] > .55 || ax[0] > .55 ? 1 : now[12] || now[14] || ax[1] < -.55 || ax[0] < -.55 ? -1 : 0;
+    const list = [...$('lobby').querySelectorAll('button,input')].filter(e => !e.disabled && e.offsetParent), at = list.indexOf(document.activeElement);
+    if (d && (d !== dir || --rep <= 0)) { rep = d !== dir ? 8 : 3; const e = list[at < 0 ? 0 : (at + d + list.length) % list.length]; if (e) { e.focus(); e.scrollIntoView({ block: 'nearest' }); } }
+    dir = d;
+    if (hit(0)) { if (at >= 0) list[at].click(); else if (list[0]) list[0].focus(); }
+    if (hit(1) && document.activeElement) document.activeElement.blur();
+  }, 50); }
 })();
 </script>
 </body></html>

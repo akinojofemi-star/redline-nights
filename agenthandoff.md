@@ -42,7 +42,7 @@ Racing Heritage (renamed from Redline Nights; the repo, URL, file names and `rn-
 **Security** (carried over from earlier sessions)
 - Never handle, enter or print API keys or credentials, and never create accounts.
 - The Sketchfab key lives in the Blender add-on preferences; use it only through the add-on.
-- The user's email (akinojofemi@gmail.com) is for git authorship only.
+- The user's email is for git authorship only.
 
 **Working style**
 - The user writes short, informal messages and relays complaints from players.
@@ -209,7 +209,7 @@ f.contentWindow.__ev('T.probes()');            // feature probes on this map; pr
 f.contentWindow.__ev(`T.race(5,'classic',{drift:true,nitro:'perfect',avoid:true})`);  // a full race driven through the controls
 f.contentWindow.__ev('T.issues.join("\\n")');
 ```
-- **Maps:** `city`, `canyon`, `alpine`, `coast`, `tokyo`, `jungle`, `volcano`, `arctic`, `industrial`, `eifel`, `sakura`, `desert`, `autumn`, `moon`, `tropic`, `savanna`, `highland`, `retro`, `bayou`.
+- **Maps:** `city`, `canyon`, `alpine`, `coast`, `tokyo`, `jungle`, `volcano`, `arctic`, `industrial`, `eifel`, `sakura`, `desert`, `autumn`, `moon`, `tropic`, `savanna`, `highland`, `retro`, `bayou`, `azure`, `fjord`.
 - **`T.probes()` covers:** every ramp, air and ground 360s, gaps, both fork routes, divider crashes, canisters, pads, roadworks, traffic, nitro rams, Shockwave, all nitro types, drift, out of bounds, the cameras and ghost mode.
 - **`T.race(carIdx, mode, opt)`:** checks every frame for NaN values, cars escaping walls, stuck cars and whether the results screen appears.
 
@@ -277,6 +277,15 @@ Gotcha: Rimac material names match the wheel rule (`^rim`), so rename them first
 Mac builds need `identity: '-'` and `hardenedRuntime: false` (already set). Delete removed builds with `rm "${SH:?}"/…` (a safety check blocks a bare `$SH`).
 
 ## Recent history (newest first)
+
+- **Laps, garage, tyres, 91 cars and Neon City (2026-12-23, not pushed; app protocol 1.13):**
+  - **Laps:** any number (stepper plus quick picks 1/3/5/10/20), solo and in lobbies.
+  - **Garage:** each car keeps its own build as a short string (`rn-kit-<model>`: paint.finish.bonnet.roof.stripes.stripe colour.spoiler.aero.wheels.wheel colour.tyres.tint.underglow), sent to other players and stored with ghosts. Browser: `KIT`, `applyKit`, `garageRender`; Godot: `rn/kit.gd`, `rn/kit_data.gd`, `rn/ui/garage.gd`. Where parts sit on each model comes from `tools/blender/kitdata.py` then `kitout.py` (same numbers in both games): run both for every new car.
+  - **View in the garage:** drag turns and tilts, wheel or pinch zooms, right-drag or two fingers slide, double-click resets, right stick on a controller (`SV`, `showTurn`, `showZoom`, `showSlide`).
+  - **Showroom light (Godot, `world.gd` `studio()`):** while the car is on the stand, neutral lamps light only the car, and bloom, screen-space reflections and the live reflection probe are off, so paint looks the same at every graphics level. Check with `--rntest=paint --levels=<level> --maps=<map> --shots=<dir>`.
+  - **Physics:** tyre types matter (grip, loose grip, top speed, scrub, nitro fill), hills pull the car, the suspension feels dips and rough roads, sharper turn-in under braking, body roll and pitch on springs. Browser and Godot gave identical runs on coast, city and alpine.
+  - **Balance** re-run for the cars (`BAL`); 23 new models built with `carbuild.py`, `cars_rules.py`, `webcar.py`. `MODEL_VER` 16.
+  - **Neon City and other night cities:** building fronts and cobbles drawn by `tools/maps/city_art.py`; shopfronts, neon names and road glows in `kit.js`/`themes.js`. `REAL_VER` 3: bump it whenever a map bake or texture changes.
 
 - **Make a Wi-Fi network (2026-10-29):** the host's computer can be the Wi-Fi for LAN games (see "Make a Wi-Fi network"). App 1.12.3, not pushed.
 - **Browser LAN play (2026-10-16):** browsers join a desktop app's LAN game from the host's own copy of the game (see "LAN for browsers"). App 1.12.2.

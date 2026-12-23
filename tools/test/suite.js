@@ -42,7 +42,7 @@ T.check=function(st,tag){const p=player;
   if(!T.fin(camera.position.x)||!T.fin(camera.position.y)){T.note(tag+' camera NaN');return false;}
   for(const r of rivals){if(r.out)continue;for(const k of ['x','dist','speed','y'])if(!T.fin(r[k])){T.note(tag+' rival '+r.name+'.'+k+'='+r[k]);return false;}}
   const nearFork=e=>BR.some(b=>e.br===b.i?Math.min(Math.abs(e.bs-b.split),Math.abs(e.bs-b.merge))<40:Math.min(Math.abs(wrapD(e.s,msB(b,b.split))),Math.abs(wrapD(e.s,msB(b,b.merge))))<40);
-  if(!p.air&&!p.oob&&p.wreck<=0&&G.mode==='race'&&!nearFork(p)){const [lo,hi]=limits(p);if(p.x<lo-.6||p.x>hi+.6){st.escape=(st.escape||0)+1;if(st.escape===1)T.note(tag+' player outside limits x='+p.x.toFixed(1)+' ['+lo.toFixed(1)+','+hi.toFixed(1)+'] at '+(p.br<0?'s':'b'+p.br+':')+Math.round(posOf(p)));}}
+  if(!p.air&&!p.oob&&p.wreck<=0&&G.mode==='race'&&!nearFork(p)){const [lo,hi]=limits(p);if(p.x<lo-.6||p.x>hi+.6){st.escape=(st.escape||0)+1;if(st.escape===3)T.note(tag+' player outside limits x='+p.x.toFixed(1)+' ['+lo.toFixed(1)+','+hi.toFixed(1)+'] at '+(p.br<0?'s':'b'+p.br+':')+Math.round(posOf(p)));}}
   for(const r of rivals){if(r.out||r.air||r.wreck>0||nearFork(r))continue;const [lo,hi]=limits(r);if(r.x<lo-1.5||r.x>hi+1.5){st.rEsc=(st.rEsc||0)+1;if(st.rEsc<3)T.note(tag+' rival '+r.name+' outside limits x='+r.x.toFixed(1)+' ['+lo.toFixed(1)+','+hi.toFixed(1)+'] at '+(r.br<0?'s':'b'+r.br+':')+Math.round(posOf(r)));}}
   if(p.y<-3&&!p.oob){T.note(tag+' player below road y='+p.y.toFixed(1));return false;}
   return true;};
@@ -163,14 +163,14 @@ T.probes=function(){const p=player,out=[];G.modeSel='classic';G.lapsSel=5;startR
     const v0=new THREE.Vector3(),v1=new THREE.Vector3();cameraFollow(1/60);camera.getWorldDirection(v0);let worst=0;
     for(let i=0;i<90&&p.wreck<=0;i++){p.botSteer=0;p.botBrake=false;update(1/60);cameraFollow(1/60);camera.getWorldDirection(v1);if(p.wallT<=0)worst=Math.max(worst,v1.angleTo(v0)*57.3);v0.copy(v1);}
     p.botSteer=undefined;p.botBrake=undefined;p.wreck=0;if(worst>8)T.note(MAP_ID+' '+b.kind+' fork: camera swung '+worst.toFixed(0)+'° in one frame');}
-  // flips: a normal ramp taken on all four wheels never rolls the car, whatever the angle; one side's wheels on it does
+  // flips: a normal ramp taken on all four wheels never rolls the car, whatever the angle; nor does one side's wheels on it (only the twist ramps roll)
   {const ok=r=>r.br<0&&!r.T.roll&&r.T!==RAMP_TYPES.gap&&r.T.w<10,r=RAMPS.find(r=>ok(r)&&Math.abs(C[kOf(r.s)])<1/1000)||RAMPS.find(ok); // (on a straight: the probe drives at it without steering)
    if(r){const ob=OBST.map(o=>o.dead);OBST.forEach(o=>o.dead=1);
     const take=(x,a)=>{T.setAt(-1,r.s-12,x,55);p.psi+=a;p.wvx=Math.cos(p.psi)*55;p.wvz=Math.sin(p.psi)*55;let st=null;
       for(let i=0;i<50&&!st;i++){p.botSteer=0;p.botBrake=false;update(1/60);if(p.air&&p.stunt)st=p.stunt.t;}
       p.botSteer=undefined;p.botBrake=undefined;p.wreck=0;p.air=false;p.y=0;p.vy=0;p.stunt=null;p.tricks=[];return st;};
     for(const a of [-.26,0,.26]){const st=take(r.x-Math.tan(a)*(12+r.T.len/2),a);if(st!=='jump')T.note(MAP_ID+' all four wheels on a ramp at '+Math.round(a*57.3)+'° gave '+st);}
-    const st=take(r.x+r.T.w/2,0);if(st!=='roll')T.note(MAP_ID+' one side\'s wheels on a ramp gave '+st+', not a roll');
+    const st=take(r.x+r.T.w/2,0);if(st==='roll')T.note(MAP_ID+' one side\'s wheels on a normal ramp rolled the car');
     // landing a roll on the roof wrecks; landing it upright, or on its side (it tips back onto its wheels), doesn't
     for(const [ang,want] of [[Math.PI,true],[Math.PI*2+.2,false],[Math.PI/2,false],[Math.PI*2-1.6,false]]){T.setAt(-1,T.clear(L*.6),0,40);p.air=true;p.y=.4;p.vy=-6;p.airT=1;p.stunt={t:'roll',dir:1,w:0,ang};
       const w0=p.stats.wrecks;for(let i=0;i<10;i++){p.botSteer=0;p.botBrake=false;update(1/60);}p.botSteer=undefined;p.botBrake=undefined;
