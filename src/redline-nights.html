@@ -1,7 +1,10 @@
 <title>Racing Heritage</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Saira+Condensed:ital,wght@1,700;1,900&display=swap">
+<!-- the fonts come with the game, so they are there with no internet; online, Google's true italics replace the slanted ones without holding up the page -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Saira+Condensed:ital,wght@1,700;1,900&display=swap">
 <style>
+@font-face{font-family:"Chakra Petch";font-weight:500;src:url(fonts/ChakraPetch-Medium.ttf);font-display:swap}@font-face{font-family:"Chakra Petch";font-weight:700;src:url(fonts/ChakraPetch-Bold.ttf);font-display:swap}
+@font-face{font-family:"Saira Condensed";font-weight:700;src:url(fonts/SairaCondensed-Bold.ttf);font-display:swap}@font-face{font-family:"Saira Condensed";font-weight:900;src:url(fonts/SairaCondensed-Black.ttf);font-display:swap}
 /* Layout: full-bleed WebGL canvas; HUD pinned to corners like a cockpit cluster; menus slide in from the left over the live scene. */
 :root{
   --ink:#0e0a16; --hud:#f6efe4; --dim:rgba(246,239,228,.62);

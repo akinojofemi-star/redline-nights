@@ -61,6 +61,7 @@ Racing Heritage (renamed from Redline Nights; the repo, URL, file names and `rn-
 | `app/tex/` | CC0 ambientCG textures `<name>_c\|n\|r\|e.jpg`, and tree impostors `imp_<name>.png` |
 | `app/manifest.webmanifest` | lets the game added to a phone home screen open full screen |
 | `tools/build-web.js` | copies `app/` to `web/` (GitHub Pages). `.github/workflows/pages.yml` runs it on every push to `main` |
+| `tools/sw.js` | the website's service worker (offline play). `build-web.js` writes `web/sw.js` with every file's hash and size. The lobby and game page are stored on the first visit, tracks and cars as they are used, or everything with "Save for offline" in the lobby (`OFF` in `app/shell.html`). Updates fetch only changed files and switch over while nobody is racing. Not used in the desktop app or on a LAN host's page. To test on localhost: serve `web/`, set `localStorage['rn-sw-test']='1'`, reload |
 | `server/worker.js` | online game server: Cloudflare Durable Object, one room per code, deployed at `wss://redline-nights.akinojofemi.workers.dev`. Deploy with `cd server && npx wrangler deploy` (the user is logged in to wrangler) |
 | `main.js`, `preload.js`, `lan.js` | Electron app: LAN relay with a UDP beacon, plus a static server |
 | `tools/test/` | test harness (see Testing) |

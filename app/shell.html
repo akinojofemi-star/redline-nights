@@ -7,8 +7,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Heritage">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Saira+Condensed:ital,wght@1,700;1,900&display=swap">
+<!-- the fonts come with the game, so they are there with no internet; online, Google's true italics replace the slanted ones without holding up the page -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Saira+Condensed:ital,wght@1,700;1,900&display=swap">
 <style>
+@font-face{font-family:"Chakra Petch";font-weight:500;src:url(fonts/ChakraPetch-Medium.ttf);font-display:swap}@font-face{font-family:"Chakra Petch";font-weight:700;src:url(fonts/ChakraPetch-Bold.ttf);font-display:swap}
+@font-face{font-family:"Saira Condensed";font-weight:700;src:url(fonts/SairaCondensed-Bold.ttf);font-display:swap}@font-face{font-family:"Saira Condensed";font-weight:900;src:url(fonts/SairaCondensed-Black.ttf);font-display:swap}
 /* The lobby sits over the game (which keeps running its showroom behind it), in the same look as the game's menus. */
 :root{--ink:#0e0a16;--hud:#f6efe4;--dim:rgba(246,239,228,.62);--nitro:#ffb02e;--perfect:#3fc8ff;--shock:#b678ff;--danger:#ff3d5a;--ok:#5ee08a;
   --panel:rgba(14,10,22,.86);--line:rgba(255,255,255,.16);--f-ui:"Chakra Petch",system-ui,sans-serif;--f-display:"Saira Condensed",Impact,sans-serif}
@@ -56,6 +59,8 @@ button.on{background:var(--ok);color:var(--ink);border-color:var(--ok)}
 .stats .bar{height:8px;background:rgba(255,255,255,.1);transform:skewX(-18deg);position:relative;overflow:hidden}
 .stats .bar i{position:absolute;inset:0 auto 0 0;background:var(--hud)}
 .sep{height:1px;background:var(--line);margin:20px 0}
+.off{padding:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.off b{color:var(--hud)}.off .bar{height:8px;background:rgba(255,255,255,.1);margin:10px 0 0;transform:skewX(-18deg);overflow:hidden}.off .bar i{display:block;height:100%;background:var(--nitro)}
+.nonet{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--nitro);background:rgba(255,176,46,.1);font-size:14px;line-height:1.5}
 .wifi{display:grid;grid-template-columns:120px 1fr;gap:10px 14px;align-items:center;margin-top:8px;padding:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
 .wifi svg{display:block;width:120px;height:120px;background:#fff}
 .wifi b{color:var(--hud);font-size:16px;letter-spacing:.04em;user-select:all}
@@ -515,6 +520,7 @@ function homeHTML() {
   <div class="msg ${S.err ? 'err' : ''}">${esc(S.msg)}</div>`;
   return `<h1>Racing<span>Heritage</span></h1>
   <p class="tag">Race solo, with friends anywhere online, or on the same network.</p>
+  ${noNet() ? '<div class="nonet"><b>No internet.</b> Solo races and LAN games still work.</div>' : ''}
   <div class="lbl">Your name</div>
   <div class="row"><input id="name" maxlength="16" value="${esc(S.name)}"></div>
   <div class="row" style="margin-top:18px"><button class="go" id="solo">PLAY SOLO</button></div>
@@ -522,7 +528,7 @@ function homeHTML() {
   <div class="sep"></div>
   <h2>Online</h2>
   <p class="tag" style="margin-top:0">Friends anywhere, through the Racing Heritage game server. Works in the browser and the app.</p>
-  <div class="row" style="margin-top:12px"><button class="go" id="hostOnline" style="background:var(--perfect)">HOST ONLINE</button></div>
+  <div class="row" style="margin-top:12px"><button class="go" id="hostOnline" style="background:var(--perfect)" ${noNet() ? 'disabled' : ''}>HOST ONLINE</button></div>
   <div class="lbl">Join with a room code</div>
   <div class="row"><input id="code" class="code" maxlength="5" placeholder="CODE"><button id="joinCode">Join</button></div>
   <div class="sep"></div>
@@ -535,9 +541,10 @@ function homeHTML() {
   <p class="hint">By address also works through a virtual LAN such as Tailscale or ZeroTier.</p>`
   : LAN_PAGE ? `<p class="tag" style="margin-top:0">You opened this from the Racing Heritage app at <b>${esc(location.hostname)}</b> on your network.</p>
   <div class="row" style="margin-top:12px"><button class="go" id="joinHere" style="background:var(--shock)">JOIN THEIR LAN GAME</button></div>`
-  : `<p class="tag" style="margin-top:0">LAN games (same network, no internet needed) are hosted in the <a href="${DOWNLOAD_URL}" target="_blank" rel="noopener" style="color:var(--perfect)">desktop app</a> for Windows, Mac and Linux. To join one from this browser, type the address shown in the host’s lobby:</p>
-  <div class="row"><input id="addrWeb" placeholder="192.168.1.20" style="width:220px"><button id="goLan">Open</button></div>
-  <p class="hint">This opens the game from the host’s computer on your network (so you play their version), then you join with one click.</p>`}
+  : `<p class="tag" style="margin-top:0">LAN games (same network, no internet needed) are hosted in the <a href="${DOWNLOAD_URL}" target="_blank" rel="noopener" style="color:var(--perfect)">desktop app</a> for Windows, Mac and Linux. To join one from this browser, be on the same Wi-Fi and type the address shown in the host’s lobby:</p>
+  <div class="row"><input id="addrWeb" placeholder="192.168.1.20" value="${esc(store.get('rn-lan-host') || '')}" style="width:220px"><button id="goLan">Open</button></div>
+  <p class="hint">This opens the game from the host’s computer on your network (so you play their version), then you join with one click. It works with no internet.</p>`}
+  ${OFF.can ? '<div class="sep"></div><h2>Play offline</h2><div class="off" id="off"></div>' : ''}
   <div class="sep"></div>
   <div class="row"><button id="fs">Full screen</button>${APP ? '<span class="hint" style="margin:0">or press F11</span>' : ''}</div>`;
 }
@@ -612,6 +619,7 @@ function wire() {
   // from the website: go to the host's copy of the game (an https page may not open a plain connection to the LAN)
   const goLan = () => { const a = $('addrWeb').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (!/^[A-Za-z0-9.-]+(:\d+)?$/.test(a)) return fail('Type the host’s address, like 192.168.1.20.');
+    store.set('rn-lan-host', a);
     location.href = 'http://' + (a.includes(':') ? a : a + ':47800') + '/'; };
   on('goLan', 'onclick', goLan);
   on('addrWeb', 'onkeydown', e => { if (e.key === 'Enter') goLan(); });
@@ -650,8 +658,56 @@ function wire() {
   on('wifiOff', 'onclick', () => { wifiOff(); render(); });
   on('wifiHelp', 'onclick', () => { S.wifi.help = true; render(); });
   on('wifiMac', 'onclick', () => rn.netSettings());
-  if (S.screen === 'home') renderLan();
+  if (S.screen === 'home') { renderLan(); renderOff(); OFF.update(); }
 }
+
+// ---------------------------------------------------------------- playing with no internet (the website only; tools/sw.js)
+// the browser keeps the game's files: the lobby and game at once, tracks and cars as they are used, or all of it here
+const noNet = () => !APP && !LAN_PAGE && navigator.onLine === false;
+const OFF = { can: false, reg: null, all: 0, missing: null, busy: false, got: 0, need: 0, err: '', mine: false,
+  ask(m) { return new Promise((ok, no) => { const w = OFF.reg && OFF.reg.active; if (!w) return no(new Error('not ready')); const c = new MessageChannel(), t = setTimeout(() => no(new Error('no answer')), 90000); c.port1.onmessage = e => { clearTimeout(t); ok(e.data); }; w.postMessage(m, [c.port2]); }); },
+  async look() { try { const r = await OFF.ask({ t: 'missing' }); OFF.all = r.all; OFF.missing = r.missing; } catch (e) {} renderOff(); },
+  async save() {                                 // everything that isn't here yet, a few files at a time
+    if (OFF.busy) return; OFF.busy = true; OFF.err = ''; await OFF.look();
+    const list = (OFF.missing || []).slice(); OFF.need = list.reduce((a, f) => a + f[1], 0); OFF.got = 0; renderOff();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    let bad = 0;
+    const work = async () => { while (list.length && OFF.busy && bad < 6) { const f = list.shift(); let ok = false; for (let i = 0; i < 3 && !ok && OFF.busy; i++) { try { ok = await OFF.ask({ t: 'store', p: f[0] }); } catch (e) {} if (!ok) await new Promise(r => setTimeout(r, 800)); } if (ok) OFF.got += f[1]; else bad++; renderOff(); } };
+    await Promise.all([1, 2, 3, 4, 5].map(work));
+    const stopped = !OFF.busy; OFF.busy = false; await OFF.look();
+    if (OFF.missing && !OFF.missing.length) store.set('rn-offline', '1');
+    else if (!stopped) OFF.err = noNet() ? 'The internet dropped out. What was saved is kept: press again to carry on.' : 'Some files could not be saved. The device may be short of space, or the game was just updated: reload the page and try again.';
+    renderOff(); },
+  update() {                                     // a newer version is ready: switch to it while nobody is racing or typing
+    const w = OFF.reg && OFF.reg.waiting; if (!w || OFF.busy || OFF.mine || S.net || S.invite || S.screen !== 'home' || /^(code|addrWeb|name)$/.test((document.activeElement || {}).id || '')) return;
+    OFF.mine = true; w.postMessage({ t: 'skip' }); }
+};
+const mb = n => Math.max(1, Math.round(n / 1e6)) + ' MB';
+function renderOff() {
+  const el = $('off'); if (!el) return;
+  const left = (OFF.missing || []).reduce((a, f) => a + f[1], 0), ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), app = navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+  if (OFF.busy) { const k = OFF.need ? OFF.got / OFF.need : 0; el.innerHTML = `<b>Saving the game… ${Math.floor(k * 100)}%</b><div class="hint" style="margin:4px 0 0">${mb(OFF.got)} of ${mb(OFF.need)}. Keep this page open.</div><div class="bar"><i style="width:${k * 100}%"></i></div><div class="row" style="margin-top:12px"><button id="offStop">Stop</button></div>`; }
+  else if (!OFF.missing) el.innerHTML = '<div class="hint" style="margin:0">Getting ready…</div>';
+  else if (!OFF.missing.length) el.innerHTML = '<b style="color:var(--ok)">Saved on this device</b><div class="hint" style="margin:4px 0 0">Every track and car is here. With no internet, open this page the same way (a bookmark or the Home Screen icon) and it loads.</div>';
+  else el.innerHTML = `<div class="hint" style="margin:0">Save every track and car on this device, then open this page and play with no internet. Tracks and cars you have already used are saved.</div>${ios && !app ? '<div class="hint">On an iPhone or iPad: tap Share, then <b>Add to Home Screen</b>, open the game from there, and save it there.</div>' : ''}<div class="row" style="margin-top:12px"><button id="offSave" ${noNet() ? 'disabled' : ''}>Save for offline (${mb(left)})</button></div>${OFF.err ? `<div class="msg err">${esc(OFF.err)}</div>` : ''}`;
+  const a = $('offSave'), b = $('offStop'); if (a) a.onclick = () => OFF.save(); if (b) b.onclick = () => { OFF.busy = false; renderOff(); };
+}
+if (!APP && !LAN_PAGE && 'serviceWorker' in navigator && (location.protocol === 'https:' || store.get('rn-sw-test'))) {
+  OFF.can = true;
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { if (OFF.mine) location.reload(); });   // (only the page that asked for the new version)
+  sw.register('sw.js', { updateViaCache: 'none' }).then(async reg => {
+    OFF.reg = reg;
+    const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'installed') OFF.update(); });
+    watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing)); OFF.update();
+    await sw.ready; await OFF.look();
+    // the first visit loaded its files before there was anything to keep them: store those too (they are still in the browser's own cache)
+    if (!had) { await new Promise(r => setTimeout(r, 15000)); const used = new Set([performance, frame.contentWindow && frame.contentWindow.performance].filter(Boolean).flatMap(p => p.getEntriesByType('resource')).map(r => r.name.split('?')[0].slice(reg.scope.length))); for (const [p] of OFF.missing || []) if (used.has(p) && !OFF.busy) await OFF.ask({ t: 'store', p }).catch(() => {}); OFF.look(); }
+    // saved before, and the game has since been updated: fetch what changed
+    else if (store.get('rn-offline') && OFF.missing && OFF.missing.length && !noNet() && !(navigator.connection && navigator.connection.saveData)) OFF.save();
+  }).catch(() => { OFF.can = false; if (S.screen === 'home') render(); });
+}
+for (const ev of ['online', 'offline']) addEventListener(ev, () => { if (S.screen === 'home') render(); });
 
 // ---------------------------------------------------------------- boot: the game's showroom runs behind the lobby
 loadGame(store.get('rn-map') || 'city', true);
