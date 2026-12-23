@@ -73,6 +73,7 @@ const VER = '1.13';                           // multiplayer protocol: only matc
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const APP = !!window.rn;                     // inside the desktop app (LAN hosting available)
+const DOWNLOAD_URL = 'https://github.com/akinojofemi-star/redline-nights/releases/latest';
 // opened from a desktop host on the LAN (it serves the game on its LAN port while hosting, see lan.js): this browser
 // can join that host's LAN game, and plays the host's own version of the game
 const LAN_PAGE = !APP && location.protocol === 'http:' && location.port === '47800';
@@ -534,7 +535,7 @@ function homeHTML() {
   <p class="hint">By address also works through a virtual LAN such as Tailscale or ZeroTier.</p>`
   : LAN_PAGE ? `<p class="tag" style="margin-top:0">You opened this from the Racing Heritage app at <b>${esc(location.hostname)}</b> on your network.</p>
   <div class="row" style="margin-top:12px"><button class="go" id="joinHere" style="background:var(--shock)">JOIN THEIR LAN GAME</button></div>`
-  : `<p class="tag" style="margin-top:0">LAN games (same network, no internet needed) are hosted in the desktop app for Windows, Mac and Linux. To join one from this browser, type the address shown in the host’s lobby:</p>
+  : `<p class="tag" style="margin-top:0">LAN games (same network, no internet needed) are hosted in the <a href="${DOWNLOAD_URL}" target="_blank" rel="noopener" style="color:var(--perfect)">desktop app</a> for Windows, Mac and Linux. To join one from this browser, type the address shown in the host’s lobby:</p>
   <div class="row"><input id="addrWeb" placeholder="192.168.1.20" style="width:220px"><button id="goLan">Open</button></div>
   <p class="hint">This opens the game from the host’s computer on your network (so you play their version), then you join with one click.</p>`}
   <div class="sep"></div>
