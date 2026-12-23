@@ -279,6 +279,12 @@ Mac builds need `identity: '-'` and `hardenedRuntime: false` (already set). Dele
 
 ## Recent history (newest first)
 
+- **Racing pass (2026-12-23, not pushed; both the browser game and the Godot port, protocol unchanged):**
+  - **Rivals:** `STYLE` gives Vega, Kaito, Rook, Mila and Dax a driving style each. `rivalReset` sets pace from the rival's own car (two thirds) and the player's (one third). Catch-up is gentler and fades with distance (`BAND_M`), and `PACE_K` evens out the maps. Career rivals are 1.5 m/s slower, because the star goals were set against the old ones.
+  - **Launch:** the nitro bar times the start: PERFECT, GOOD, or TOO EARLY with wheelspin (`ST_P`, `ST_G`, `bogT`).
+  - **Weather:** `RAIN` starts a shower in half of free-play races, grip down 14%. Off in the career, Time Attack and multiplayer, and on maps not in `RAIN_OK`. Setting `rn-wx`; test hook `G.forceWx` (1 always, 0 never).
+  - **Replay:** `RP` records the race and plays the best knockdown and the finish from the results screen.
+  - **Godot port only:** rain, snow and leaves never moved, rain streaks never drew, and the sky covered see-through effects. All fixed in `rn/game.gd` and `rn/world.gd`.
 - **Laps, garage, tyres, 91 cars and Neon City (2026-12-23, not pushed; app protocol 1.13):**
   - **Laps:** any number (stepper plus quick picks 1/3/5/10/20), solo and in lobbies.
   - **Garage:** each car keeps its own build as a short string (`rn-kit-<model>`: paint.finish.bonnet.roof.stripes.stripe colour.spoiler.aero.wheels.wheel colour.tyres.tint.underglow), sent to other players and stored with ghosts. Browser: `KIT`, `applyKit`, `garageRender`; Godot: `rn/kit.gd`, `rn/kit_data.gd`, `rn/ui/garage.gd`. Where parts sit on each model comes from `tools/blender/kitdata.py` then `kitout.py` (same numbers in both games): run both for every new car.
