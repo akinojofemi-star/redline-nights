@@ -58,7 +58,7 @@ The user's answers: cars felt weightless (turning, braking, bumps, all alike), d
 - **Drift:** levels 1 to 3 by how far a tight line carries the car (`p.dTurn`, `p.dLvl`); each pays nitro, and a clean exit gives a push (`p.exitT`). A wall hit loses it.
 - **Nitro:** pushes on top of the engine (it used to replace it), with a `kick` as it lights. Pulse throbs (`beat`), Perfect glides, Shockwave slams. `speedBlur` runs only during a push, never on phones, Low graphics or reduced motion.
 - **Measured** with `tools/test/run.js` (headless Chrome, many maps at once): `bends.js` = drift against braking in every bend (saves about 0.5 s under 30 m radius, 0.25 s at 30-45 m, 0.1 s at 45-60 m, nothing past 85 m; before, it lost time nearly everywhere), `laps.js` = lap times, `feelshots.js` = pictures. `BAL` re-tuned, rivals x1.02 in `PACE_K` (the user wants them this hard).
-- **Known:** the test driver flies wide off the Moon's jump at s 1560 in the Tesla Model S flat out in Perfect nitro. The City "could not stay on the main road" note is the bot's aim.
+- **Moon:** its first corkscrew ramp was moved 40 m on, away from the bend (heavy cars flew off: 21 of 48 test laps, now 0). **Known:** the Model S, Taycan and Nevera still miss the rille jump (s 1998) when the driver never lifts and is steering across the road as they take off; the gap is baked into the map. The City "could not stay on the main road" note is the bot's aim.
 
 ## Where things are
 

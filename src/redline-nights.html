@@ -2097,6 +2097,8 @@ const RAMPS=[[.06,'hump',0],[.12,'kicker',-6.5],[.18,'twist',6.5,1],[.30,'mega',
       const s=flatS(u,RUNOUT[ty],1/150,70,s=>fliesOn(-1,s,T.len+FLY(T),xs(s),q=>hwAt(-1,q)));
       if(s!==null)return {s,x:fitX(-1,s,x*RW),T,flip:ty==='twist'?flip||1:1,br:-1};}
     return null;}).filter(Boolean);
+// the Moon's first corkscrew ramp came 45 m after a fast bend, so a heavy car flat out met it at an angle and flew off the track
+if(MAP_ID==='moon')for(const r of RAMPS)if(r.T===RAMP_TYPES.twist&&r.s>1500&&r.s<1600)r.s+=40;
 // every gap has a full-width jump ramp running right up to its edge
 // (as wide as the road and its run-off: running wide onto the verge still launches you)
 for(const g of GAPS){const w=2*(hwAt(-1,g.s0)+VERGE[EDGE.cliff]);RAMPS.push({s:mod(g.s0-RAMP_TYPES.gap.len),x:0,T:Object.assign({},RAMP_TYPES.gap,{w}),flip:1,br:-1});}
