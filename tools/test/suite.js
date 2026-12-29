@@ -3,7 +3,7 @@
 window.T={};
 T.issues=[];T.note=(m)=>{if(T.issues.length<400)T.issues.push(m);};
 // ------------------------------------------------------------------ driving bot (controls only)
-T.drive=function(opt,st){const p=player;const u=p.speed,pos=posOf(p),hand=p.spec.handling,ch=(.8+.2*hand)*1.05*9.8;
+T.drive=function(opt,st){const p=player;const u=p.speed,pos=posOf(p),hand=p.spec.handling,ch=(typeof carFeel==='function'?carFeel(p.spec).grip:.8+.2*hand)*1.05*9.8;
   let vs=999,worst=0,wd=0;const len=p.br<0?1e9:BR[p.br].len;
   for(let d=4;d<=260;d+=4){if(pos+d>len)break;sampleAt(p.br,pos+d);const c=Math.abs(TS.c);if(c>Math.abs(worst)){worst=TS.c;wd=d;}
     const gr=typeof gripAt==='function'?gripAt(p.br,pos+d):1,cg=ch*gr; // (grip: weather and surface)
@@ -18,12 +18,12 @@ T.drive=function(opt,st){const p=player;const u=p.speed,pos=posOf(p),hand=p.spec
       if(d>0&&d<70&&Math.abs(o.x-tx)<4.5)tx=o.x+(tx>o.x?5:-5)*(Math.abs(o.x+5)<hw-3||Math.abs(o.x-5)>=hw-3?1:-1);}}
   sampleAt(p.br,pos+look);const gx=TS.p.x+TS.r.x*tx,gz=TS.p.z+TS.r.z*tx;sampleE(p);const cx=TS.p.x+TS.r.x*p.x,cz=TS.p.z+TS.r.z*p.x;
   const hx=Math.cos(p.psi),hz=Math.sin(p.psi),dx=gx-cx,dz=gz-cz,ang=Math.atan2(hx*dz-hz*dx,hx*dx+hz*dz);
-  const want=2*Math.max(u,5)*Math.sin(ang)/Math.hypot(dx,dz),full=2.6*STEER*(.85+.15*hand)*(1.15-.15*p.spec.mass)/(1+Math.max(0,u)/50);
+  const want=2*Math.max(u,5)*Math.sin(ang)/Math.hypot(dx,dz),full=2.6*STEER*(typeof carFeel==='function'?carFeel(p.spec).steer:(.85+.15*hand)*(1.15-.15*p.spec.mass))/(1+Math.max(0,u)/50);
   let steer=clamp(want/full,-1,1);
   const fast=u>vs*1.02;let brk=!opt.noBrake&&fast&&u>25&&!p.drift&&Math.abs(steer)<.35; // (brake + steer = drift, so only brake when nearly straight)
   if(opt.drift&&!p.drift&&fast&&Math.abs(worst)>1/70&&wd<70&&u>40&&st.cd<=0){brakeTap();st.cd=1.5;st.drifts++;}
   st.cd-=1/60;
-  if(p.drift){steer=clamp(want/(full*1.3),-1,1);if(steer*p.driftDir<0)steer=0;brk=false;}
+  if(p.drift){steer=clamp(want/(full*1.4),-1,1);if(steer*p.driftDir<0)steer=0;brk=false;}
   if(brk)steer=0;
   if(opt.nitro&&!p.nitroLevel&&p.nitro>.5&&!fast&&!p.drift&&vs>u*1.3&&!p.air){pressNitro();st.nitros++;
     if(opt.nitro==='perfect')st.perfectAt=G.raceTime+.7;else if(opt.nitro==='pulse')st.perfectAt=G.raceTime+.15;}
@@ -112,7 +112,7 @@ T.probes=function(){const p=player,out=[];G.modeSel='classic';G.lapsSel=5;startR
   {PICK.forEach(q=>{q.off=0;q.g.visible=true;}); // (an earlier probe may have taken it: they come back only after 12 s)
    const k=PICK.find(k=>k.br<0&&k.y===0);if(k){T.setAt(-1,k.s-60,k.x,40);p.nitro=0;T.run(60*3,{lane:k.x,noBrake:true},()=>p.nitro>.09);if(!(p.nitro>=.09))T.note(MAP_ID+' nitro canister not collected');}}
   // boost pad
-  {const pd=PADS.find(q=>q.br<0);if(pd){T.setAt(-1,pd.s-25,pd.x,40);let got=false; /* (close enough that the bot holds the line even on a bend) */T.run(60*3,{lane:pd.x},()=>{if(p.padT>0)got=true;return got;});if(!got)T.note(MAP_ID+' boost pad not triggered');}}
+  {const pd=PADS.find(q=>q.br<0);if(pd){T.setAt(-1,pd.s-16,pd.x,40);let got=false; /* (close enough that the bot holds the line even on a bend) */T.run(60*3,{lane:pd.x},()=>{if(p.padT>0)got=true;return got;});if(!got)T.note(MAP_ID+' boost pad not triggered');}}
   // roadworks: block wrecks without nitro, smashes with it; barrels slow
   {const blk=OBST.filter(o=>o.kind==='block'&&o.br<0);if(blk.length){const o=blk[0];OBST.forEach(q=>{q.dead=0;q.mesh.visible=true;placeObst(q);});
     T.setAt(-1,o.s-80,o.x,45);const w0=p.stats.wrecks;T.run(60*4,{lane:o.x,noBrake:true},()=>p.stats.wrecks>w0);if(p.stats.wrecks===w0)T.note(MAP_ID+' drove through a roadblock without nitro');

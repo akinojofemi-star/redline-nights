@@ -49,6 +49,17 @@ Racing Heritage (renamed from Redline Nights; the repo, URL, file names and `rn-
 - They expect you to find and fix bugs yourself, test everything, and deploy.
 - Report results plainly, including anything that couldn't be verified.
 
+## Racing feel overhaul (2026-12-29, live on the website; Godot port in progress)
+
+The user's answers: cars felt weightless (turning, braking, bumps, all alike), drift didn't pay and looked weak, nitro had no kick and its types felt the same. Arcade with more weight, **no steering help**, keep the real cars and names, wall and wreck rules **as they were**, browser first and then Godot once they approve the feel.
+
+- **Every handling number is in `FEEL`** (above `engineAcc`), with `LAYOUT` (driven wheels) and `carFeel(spec)`, which turns weight, handling, class and drive into each car's own numbers.
+- **Weight:** heavier cars turn in later (`yaw`), the path trails the nose (`bite`), `p.load` moves weight to the nose on the brakes, real gears (`gearStep`, `gearPull`, `p.shiftT`), springs by class (`spring`), road bumps by distance, wheels stay on the road while the body moves, a camera drop on landing (`p.jolt`).
+- **Drift:** levels 1 to 3 by how far a tight line carries the car (`p.dTurn`, `p.dLvl`); each pays nitro, and a clean exit gives a push (`p.exitT`). A wall hit loses it.
+- **Nitro:** pushes on top of the engine (it used to replace it), with a `kick` as it lights. Pulse throbs (`beat`), Perfect glides, Shockwave slams. `speedBlur` runs only during a push, never on phones, Low graphics or reduced motion.
+- **Measured** with `tools/test/run.js` (headless Chrome, many maps at once): `bends.js` = drift against braking in every bend (saves about 0.5 s under 30 m radius, 0.25 s at 30-45 m, 0.1 s at 45-60 m, nothing past 85 m; before, it lost time nearly everywhere), `laps.js` = lap times, `feelshots.js` = pictures. `BAL` re-tuned, rivals x1.02 in `PACE_K` to match.
+- **Known:** the test driver flies wide off the Moon's jump at s 1560 in the Tesla Model S flat out in Perfect nitro. The City "could not stay on the main road" note is the bot's aim.
+
 ## Where things are
 
 | Path | What |
