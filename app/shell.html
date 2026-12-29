@@ -97,7 +97,7 @@ const S = {
   invite: (/join=([A-Za-z0-9]{5})/.exec(location.hash) || [])[1] || null   // opened from an invite link
 };
 if (S.invite) { S.invite = S.invite.toUpperCase(); history.replaceState(null, '', location.pathname + location.search); }
-let settings = { map: 'city', laps: 3, ai: 2, slip: true, contact: true, knock: true };
+let settings = { map: 'city', laps: 3, ai: 2, slip: true, contact: true, knock: true, wx: true };
 window.__lobby = S;                         // for tests
 try { Object.assign(settings, JSON.parse(store.get('rn-mp-settings') || '{}')); } catch (e) {}
 
@@ -366,7 +366,7 @@ function hubMsg(id, d) {
     if (d.v !== VER) { hub.sendTo(id, { t: 'closed', why: 'Version mismatch: the host has ' + VER + ', you have ' + d.v + '. Everyone needs the same version.' }); return; }
     if (hub.players.size >= 6 && !hub.players.has(id)) { hub.sendTo(id, { t: 'closed', why: 'That game is full (6 drivers).' }); return; }
     hub.clients.add(id);
-    if (!hub.players.has(id)) hub.players.set(id, { id, name: String(d.name || 'Driver').slice(0, 16), car: d.car, paint: d.paint | 0, kit: kitOf(d), ready: false });
+    if (!hub.players.has(id)) hub.players.set(id, { id, name: String(d.name || 'Driver').slice(0, 16), car: d.car, paint: d.paint | 0, kit: kitOf(d), ready: false, wx: !!d.wx });
     broadcastLobby();
   } else if (d.t === 'me') {
     const p = hub.players.get(id); if (!p) return;
@@ -395,6 +395,10 @@ function hostStart() {
     ai.push({ id: 'ai' + i, name: AI_NAMES[i], car: pool[(i + 1) % pool.length].id, paint: (i * 3 + 2) % S.info.paints.length, kit: S.info.aiKits[(i * 3 + 2) % S.info.paints.length], ai: true });
   const cfg = { map: settings.map, laps: settings.laps, rules: { slip: settings.slip, contact: settings.contact, knock: settings.knock },
     players: humans.map(p => ({ id: p.id, name: p.name, car: p.car, paint: p.paint, kit: p.kit })).concat(ai) };
+  // rain: about every other race a shower blows in part way. The host decides when (as shares of the race's length) and
+  // everyone gets the same one; not if somebody's older version would stay dry
+  if (settings.wx === 2 || settings.wx !== false && Math.random() < .5)
+    if (humans.every(p => p.id === 'H' || p.wx)) cfg.wx = [.12 + Math.random() * .4, .25 + Math.random() * .35];
   cfg.race = Date.now();
   const race = hub.race = { cfg, loaded: new Set(), go: false };
   hub.racing = true;
@@ -447,7 +451,7 @@ function joinRoom(kind, target, label) {
     onDrop: () => fail(online ? 'Lost the connection to the game server.' : 'Lost the connection to the host.')
   }));
 }
-const helloMsg = () => ({ t: 'hello', v: VER, name: S.name, car: S.car, paint: S.paint, kit: myKit() });
+const helloMsg = () => ({ t: 'hello', v: VER, name: S.name, car: S.car, paint: S.paint, kit: myKit(), wx: 1 });   // (wx: this version knows online rain)
 function sendMe() { if (S.net && !S.net.isHost) S.net.send({ t: 'me', name: S.name, car: S.car, paint: S.paint, kit: myKit(), ready: S.ready }); }
 function clientMsg(from, d) {
   if (!d) return;
@@ -587,8 +591,9 @@ function lobbyHTML() {
     <div class="row" style="margin-top:10px;gap:18px">
       <label class="check"><input type="checkbox" id="slip" ${st.slip ? 'checked' : ''}>Slipstream</label>
       <label class="check"><input type="checkbox" id="contact" ${st.contact ? 'checked' : ''}>Contact</label>
-      <label class="check"><input type="checkbox" id="knock" ${st.knock ? 'checked' : ''}>Knockdowns</label></div>`
-    : `<div class="lbl">Race</div><div class="tag">${esc(mapName(st.map))} · ${st.laps} lap${st.laps > 1 ? 's' : ''} · ${st.ai ? st.ai + ' AI' : 'no AI'} · ${[st.slip && 'slipstream', st.contact && 'contact', st.contact && st.knock && 'knockdowns'].filter(Boolean).join(', ') || 'no contact'}</div>`;
+      <label class="check"><input type="checkbox" id="knock" ${st.knock ? 'checked' : ''}>Knockdowns</label>
+      <label class="check"><input type="checkbox" id="wx" ${st.wx !== false ? 'checked' : ''}>Changing weather</label></div>`
+    : `<div class="lbl">Race</div><div class="tag">${esc(mapName(st.map))} · ${st.laps} lap${st.laps > 1 ? 's' : ''} · ${st.ai ? st.ai + ' AI' : 'no AI'} · ${[st.slip && 'slipstream', st.contact && 'contact', st.contact && st.knock && 'knockdowns', st.wx && 'changing weather'].filter(Boolean).join(', ') || 'no contact'}</div>`;
   return `<h1>Racing<span>Heritage</span></h1>${head}
   <div class="lbl">Drivers ${players.length}/6</div><div class="list">${plist}</div>
   ${setHTML}
@@ -644,7 +649,7 @@ function wire() {
   on('lapsDn', 'onclick', () => setLaps(settings.laps - 1));
   on('lapsUp', 'onclick', () => setLaps(settings.laps + 1));
   on('ai', 'onchange', e => { settings.ai = +e.target.value; setChanged(); });
-  for (const k of ['slip', 'contact', 'knock']) on(k, 'onchange', e => { settings[k] = e.target.checked; setChanged(); });
+  for (const k of ['slip', 'contact', 'knock', 'wx']) on(k, 'onchange', e => { settings[k] = e.target.checked; setChanged(); });
   carChanged = () => {
     store.set('rn-mp-car', S.car); toGame({ t: 'show', car: S.car }); 
     if (S.net && S.net.isHost) { const me = S.net.players.get('H'); me.car = S.car; me.paint = S.paint; me.kit = myKit(); me.name = S.name; broadcastLobby(); } else { sendMe(); render(); }
