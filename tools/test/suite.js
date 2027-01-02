@@ -170,7 +170,7 @@ T.probes=function(){const p=player,out=[];G.modeSel='classic';G.lapsSel=5;startR
       for(let i=0;i<50&&!st;i++){p.botSteer=0;p.botBrake=false;update(1/60);if(p.air&&p.stunt)st=p.stunt.t;}
       p.botSteer=undefined;p.botBrake=undefined;p.wreck=0;p.air=false;p.y=0;p.vy=0;p.stunt=null;p.tricks=[];return st;};
     for(const a of [-.26,0,.26]){const st=take(r.x-Math.tan(a)*(12+r.T.len/2),a);if(st!=='jump')T.note(MAP_ID+' all four wheels on a ramp at '+Math.round(a*57.3)+'° gave '+st);}
-    const st=take(r.x+r.T.w/2,0);if(st==='roll')T.note(MAP_ID+' one side\'s wheels on a normal ramp rolled the car');
+    for(const [x,a,n] of [[r.x+r.T.w/2,0,'one side\'s wheels on a ramp'],[r.x-Math.tan(.5)*(12+r.T.len/2),.5,'a ramp at 29°']]){const st=take(x,a);if(st!=='roll')T.note(MAP_ID+' '+n+' did not tip the car ('+st+')');}
     // landing a roll on the roof wrecks; landing it upright, or on its side (it tips back onto its wheels), doesn't
     for(const [ang,want] of [[Math.PI,true],[Math.PI*2+.2,false],[Math.PI/2,false],[Math.PI*2-1.6,false]]){T.setAt(-1,T.clear(L*.6),0,40);p.air=true;p.y=.4;p.vy=-6;p.airT=1;p.stunt={t:'roll',dir:1,w:0,ang};
       const w0=p.stats.wrecks;for(let i=0;i<10;i++){p.botSteer=0;p.botBrake=false;update(1/60);}p.botSteer=undefined;p.botBrake=undefined;
@@ -186,10 +186,11 @@ T.probes=function(){const p=player,out=[];G.modeSel='classic';G.lapsSel=5;startR
   // a twist ramp taken properly always lands its barrel roll on the wheels, at any speed and anywhere across it
   {const ob=OBST.map(o=>o.dead);OBST.forEach(o=>o.dead=1);
     for(const r of RAMPS.filter(r=>r.T.roll))for(const v of [45,60,75,92])for(const dx of [-1.5,0,1.5]){
-      T.setAt(r.br,r.s-12,r.x+dx,v);p.wallT=0;const w0=p.stats.wrecks,k0=p.stats.stunts;let flew=false;
-      for(let i=0;i<300;i++){p.botSteer=0;p.botBrake=false;p.nitroLevel=0;update(1/60);if(p.air)flew=true;if(flew&&!p.air)break;if(p.stats.wrecks>w0)break;}
+      T.setAt(r.br,r.s-12,r.x+dx,v);p.wallT=0;const w0=p.stats.wrecks,k0=p.stats.stunts;let flew=false,off=0;
+      for(let i=0;i<300;i++){p.botSteer=0;p.botBrake=false;p.nitroLevel=0;update(1/60);if(p.air&&!flew){flew=true;off=Math.abs(p.x-r.x);}if(flew&&!p.air)break;if(p.stats.wrecks>w0)break;}
       p.botSteer=undefined;p.botBrake=undefined;
-      if(p.stats.wrecks>w0)T.note(MAP_ID+' twist ramp at '+Math.round(r.s)+' wrecked at '+Math.round(v*3.6)+' km/h (x '+dx+')');
+      if(off>r.T.w/2-.7){} // (no steering on a bend: it ran off the ramp's edge, which does tip it over)
+      else if(p.stats.wrecks>w0)T.note(MAP_ID+' twist ramp at '+Math.round(r.s)+' wrecked at '+Math.round(v*3.6)+' km/h (x '+dx+')');
       else if(flew&&p.stats.stunts===k0)T.note(MAP_ID+' twist ramp at '+Math.round(r.s)+' gave no barrel roll at '+Math.round(v*3.6)+' km/h');
       p.wreck=0;p.air=false;p.y=0;p.stunt=null;p.tricks=[];}
     OBST.forEach((o,i)=>o.dead=ob[i]);}

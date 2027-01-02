@@ -326,10 +326,10 @@ td.t{text-align:right}
       <details class="ctrls" data-tab="set"><summary class="lbl">Controls</summary><div class="keys">
         <span><kbd>← →</kbd> <kbd>A D</kbd></span><span>Steer. The car accelerates by itself, but only you steer it: it turns as hard as you hold the key and runs straight when you let go, on bends and at forks alike. Steer into every bend yourself (the steering sensitivity is in the settings).</span>
         <span><kbd>↓</kbd> <kbd>S</kbd></span><span>Brake. Tap brake while steering to start a drift, on a bend or a straight. Steer into it to tighten, steer the other way to swing into a drift the other way (chain them left-right down a straight), let go to ease out and the car runs straight. Nitro ends a drift, and starting one turns nitro off. Drifting charges nitro.</span>
-        <span><kbd>↓ ↓</kbd></span><span>Double-tap brake for a 360 spin, on the road or in the air: it fills nitro and ends any nitro you're burning. Hit nitro during the spin to keep your speed up. Stack it with a barrel roll for a combo: the purple corkscrew ramps roll you.</span>
+        <span><kbd>↓ ↓</kbd></span><span>Double-tap brake for a 360 spin, on the road or in the air: it fills nitro and ends any nitro you're burning. Hit nitro during the spin to keep your speed up. The purple corkscrew ramps barrel-roll you at a slant: double-tap on one and you do a level, tilted 360 instead.</span>
         <span><kbd>Space</kbd> <kbd>↑</kbd></span><span>Nitro. One tap: yellow nitro, long and steady. Quick double tap: orange pulse, a hard push that works in the air but burns fast. Tap, then tap again in the blue zone: Perfect nitro, the highest top speed (it builds slowly), lasts longest and loses nothing in turns or on rough ground. Double-tap a full bar: Shockwave, the biggest punch for a second and a half, and nobody can knock you down. Once it's burning, more taps change nothing: nitro runs until the bar is empty, or until you drift or spin a 360.</span>
         <span><kbd>Forks</kbd></span><span>Where the road splits, the two roads overlap for a stretch: steer onto whichever one you want from any lane. Nothing steers you either way. The choice locks in at the striped barrier: arrive straddling it and you crash. The shortcut is shorter and tighter; the nitro route is longer but loaded with canisters, pads and ramps.</span>
-        <span><kbd>On track</kbd></span><span>Purple corkscrew ramps add speed for as long as you're in the air. Parked cars and buses go flying when you hit them: on nitro it barely slows you, without it you lose a chunk of speed (more for a bus). Blue canisters add nitro. Green pads boost you for free. Barrels slow you; concrete roadblocks wreck you unless you're on nitro.</span>
+        <span><kbd>On track</kbd></span><span>Purple corkscrew ramps add speed for as long as you're in the air. Take ramps square on: crooked, or with two wheels off the edge, and the car tips over. Steer against it to save the landing. Parked cars and buses go flying when you hit them: on nitro it barely slows you, without it you lose a chunk of speed (more for a bus). Blue canisters add nitro. Green pads boost you for free. Barrels slow you; concrete roadblocks wreck you unless you're on nitro.</span>
         <span><kbd>Corners</kbd></span><span>The top of the screen calls out sharp bends and hairpins ahead. Take one faster than the tyres can hold and the car runs wide into the wall: brake in a straight line first, or drift through it. A drift corners harder than grip but scrubs off speed. The inside line is the shorter way round.</span>
         <span><kbd>Edges</kbd></span><span>Walls keep you on the road. Kerbed and cliff edges have a run-off with a red-and-white barrier at the end: run wide and you slow down on the verge, hit the barrier and you bounce off it like a wall. Only flying over it and landing beyond is out of bounds: you're put back where you left the road, a lot slower. Jumps over gaps need speed: come up short and you drop in.</span>
         <span><kbd>Nitro</kbd></span><span>Fills from drifting, air time, near misses, knockdowns, stunts and slipstreams. The feed on the right counts drift distance and air time.</span>
@@ -3255,8 +3255,9 @@ const DRIVE={ek9:'na',mx5na:'na',m3e30:'na',m3e46:'na',rcf:'na',lfa:'na',f458:'n
 // ================================================================ HOW THE CARS FEEL: every handling number in one place
 const FEEL={
   yaw:11.5,      // how quickly the car starts to turn when you steer (1/s, an average car). Lower = heavier
-  bite:20,     // how quickly its path follows its nose (1/s). Lower = it leans on its tyres for longer before it goes round
-  brake:46,    // braking (m/s^2), and brakeIn: how quickly the pedal bites (1/s)
+  bite:25,     // how quickly its path follows its nose (1/s). Lower = it leans on its tyres for longer before it goes round
+  grip:1.15,   // how hard the tyres hold the road (x the base grip): higher = a tighter line and less sliding wide
+  brake:50,    // braking (m/s^2), and brakeIn: how quickly the pedal bites (1/s)
   brakeIn:9,
   load:6,      // how quickly weight moves to the nose and back (1/s)
   trail:.24,   // how much sharper it turns in with its weight on the nose
@@ -3278,7 +3279,7 @@ const driveOf=c=>LAYOUT[c.shape.model]||'rwd',aboutCar=c=>c.blurb+' '+LAYOUT_NAM
 // what a car's weight, handling, class and driven wheels make of those numbers
 function carFeel(c){
   if(c.feel)return c.feel;const h=c.handling,m=c.mass,d=driveOf(c),k=Math.max(0,CLASSES.indexOf(c.cls)),ev=DRIVE[c.shape.model]==='ev';
-  return c.feel={d,ev,steer:(.8+.2*h)*(1.17-.17*m)*1.03,grip:(.78+.22*h)*1.02,yaw:FEEL.yaw*(.5+.5*h)/(.25+.75*m),bite:FEEL.bite*(.7+.3*h)/(.6+.4*m),
+  return c.feel={d,ev,steer:(.8+.2*h)*(1.17-.17*m)*1.09,grip:(.78+.22*h)*1.02*FEEL.grip,yaw:FEEL.yaw*(.5+.5*h)/(.25+.75*m),bite:FEEL.bite*(.7+.3*h)/(.6+.4*m),
     slide:d==='rwd'?1.1:d==='awd'?.92:.86,swing:1/(.4+.6*m),spring:clamp(95+k*24+(h-1)*70-(m-1)*35,75,210),shift:ev?0:[.2,.17,.14,.11,.08][k],
     launch:d==='awd'?1.06:d==='rwd'?.95:.92,loose:d==='awd'?.25:0};}
 // gears: spaced over the car's own top speed (an electric car has one). gearStep keeps p.gear and p.rpm (0-1), and for the
@@ -3824,7 +3825,7 @@ function resetRace(){
   assignRivals();
   rivals.forEach((r,i)=>{r.br=-1;r.bs=0;r.forks={};Object.assign(r,{tank:.2,psi:undefined,surfG:undefined,surfB:undefined,phys:true,nitro:0,nitroLevel:0,drift:false,driftArm:-9,driftLock:false,drPlan:undefined,slipA:0,steerS:0,gripR:1,wallT:0,lat:0,lng:0,lastSpeed:0,visYaw:0,straighten:0,brakeT:0,bogT:0,dTurn:0,dLvl:0,exitT:0,kick:0,load:0,brakeF:0,gear:0,rpm:.2,shiftT:0,nkL:0,nkT:0,sy:0,svy:0,rl:0,rlV:0,pt:0,ptV:0,pin:0,off:false,slip:0,ghost:0,shove:0,slide:0,mistake:0,blockCD:3,bump:0,tactic:undefined,thinkT:rnd()*.5});rivalReset(r,i);Object.assign(r,{dist:grid[i][0],x:grid[i][1],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,nitroT:0,finished:false,finishTime:0,yaw:0,roll:0,stunt:null,spin:null,padT:0});r.lane=LANES.indexOf(r.x);r.s=mod(r.dist);r.car.body.rotation.set(0,0,0);r.car.body.position.y=0;
     r.out=m==='time';r.elim=false;r.car.g.visible=!r.out;});
-  Object.assign(player,{br:-1,bs:0,forkHint:{},purple:false,dist:-24,x:LANES[2],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,ghost:0,nitro:.35,nitroLevel:0,drift:false,driftAng:0,slipA:0,wallT:0,slideV:0,driftArm:-9,steerS:0,hd:0,hdT:0,lat:0,lng:0,lastSpeed:0,yaw:0,visYaw:0,camYaw:0,hoodYaw:0,roll:0,straighten:0,stunt:null,spin:null,padT:0,tricks:[],lastBrakeTap:-9,brakeT:0,startTap:null,bogT:0,dTurn:0,dLvl:0,exitT:0,kick:0,jolt:0,joltY:0,camRl:0,load:0,brakeF:0,gear:0,rpm:.2,shiftT:0,nkL:0,nkT:0,surfB:undefined,finished:false,finishTime:0,lastLap:0,stats:newStats(),
+  Object.assign(player,{spinQ:null,spunT:-9,br:-1,bs:0,forkHint:{},purple:false,dist:-24,x:LANES[2],y:0,vy:0,vx:0,speed:0,air:false,ramp:null,wreck:0,ghost:0,nitro:.35,nitroLevel:0,drift:false,driftAng:0,slipA:0,wallT:0,slideV:0,driftArm:-9,steerS:0,hd:0,hdT:0,lat:0,lng:0,lastSpeed:0,yaw:0,visYaw:0,camYaw:0,hoodYaw:0,roll:0,straighten:0,stunt:null,spin:null,padT:0,tricks:[],lastBrakeTap:-9,brakeT:0,startTap:null,bogT:0,dTurn:0,dLvl:0,exitT:0,kick:0,jolt:0,joltY:0,camRl:0,load:0,brakeF:0,gear:0,rpm:.2,shiftT:0,nkL:0,nkT:0,surfB:undefined,finished:false,finishTime:0,lastLap:0,stats:newStats(),
     elim:false,lapStart:0,lapTimes:[],slipT:0,slip:0,slipOn:false});
   player.s=mod(player.dist);alignToTrack(player,0);player.lat=0;player.lng=0;playerCar.body.rotation.set(0,0,0);playerCar.body.position.y=0;playerCar.body.visible=true;
   resetTraffic();rainReset();RP.reset();
@@ -3908,9 +3909,22 @@ const WHEEL=.8;
 // paced so the last one finishes as the car touches down. More height, more speed, more airtime: more rolls
 const ROLL_RATE=6.2;
 function twistRoll(dir,airT,done=0){const t=Math.max(.35,airT||1),to=Math.PI*2*Math.max(Math.ceil((done+.5)/(Math.PI*2)),Math.round((done+t*ROLL_RATE)/(Math.PI*2)),1);
-  return {t:'roll',dir,w:(to-done)/t,fixed:true};}
-// (a normal ramp is always a straight jump, wherever the car meets it: only the purple corkscrews roll it)
-function edgeRoll(r,off,vy){return {t:'jump'};}
+  return {t:'roll',dir,w:(to-done)/t,fixed:true,slant:true,k:0,T:t};}
+// a roll eases in and out: slower off the lip and into the landing, quicker over the top (the same turn in the same time)
+function rollEase(k){return 1-.5*Math.cos(Math.PI*2*clamp(k,0,1));}
+// how fast a car is tipping over as it leaves a ramp (rad/s, + = to the right). Square on, with all four wheels on the deck,
+// it doesn't. With one side's wheels hanging off, only the other side is thrown up; and with the car pointing well away from
+// straight up the ramp (more than about 15 degrees), one front corner clears the lip and drops while the rest still climbs
+function tipRate(p,r,side){
+  const off=p.x-r.x,over=side?1:r.T.w>20?0:clamp((Math.abs(off)-(r.T.w/2-WHEEL+.2))/.4,0,1),sn=Math.sin(-(p.visYaw||0));
+  const most=3.5/Math.max(.35,p.airMax); // (never more than about 200 degrees in one flight: a bad enough launch ends on the roof, not luckily back on its wheels)
+  return clamp(Math.sign(off)*over*p.vy*.34-Math.sign(sn)*Math.max(0,Math.abs(sn)-.25)*p.vy*1.3,-most,most);}
+const LEAN=.32,ROOF=105/57.3; // LEAN: how far the corkscrew's deck tilts at its lip. ROOF: land a roll further over than this and it's a wreck
+// a 360 off a corkscrew is just a 360: the car stops rolling, comes back to the ramp's tilt (by the shorter way round) and
+// spins flat in that tilted plane, levelling out as it comes down
+function flatten(p,v){const s=p.stunt;p.stunt={t:'flat',dir:s.dir,ang:s.ang,v,turns:Math.round(Math.abs(s.ang)/(Math.PI*2))};}
+function flatStep(e,dt){const s=e.stunt,to=s.dir*(s.turns*Math.PI*2+LEAN*clamp((e.airMax-e.airT)/.35-.15,0,1));
+  for(let i=0;i<2;i++){s.v+=(140*(to-s.ang)-23.5*s.v)*dt/2;s.ang+=s.v*dt/2;}}
 function rampStep(e,dt){
   if(e.air){
     const y0=e.y;e.vy-=GRAV*dt;e.y+=e.vy*dt;e.airT+=dt;
@@ -3934,21 +3948,29 @@ function rampStep(e,dt){
   if(hit){e.y=hit.h;e.ramp=hit.r;return null;}
   if(e.ramp){const r=e.ramp,T=r.T;e.ramp=null;const into=r.br===e.br?dAlong(r.br,posOf(e),r.s):-1;
     if(into>T.len&&into<T.len+15){e.air=true;e.airT=0;e.y=rEnd(r,e.x);e.vy=clamp(e.speed*T.launch,T.vmin,T.vmax);
-      e.airMax=(e.vy+Math.sqrt(e.vy*e.vy+2*GRAV*e.y))/GRAV;return {launch:true,r};}}
+      e.airMax=(e.vy+Math.sqrt(e.vy*e.vy+2*GRAV*e.y))/GRAV;return {launch:true,r};}
+    // off the side of the deck while it's already high: you fall off it, one side first
+    if(e===player&&into>0&&into<=T.len&&e.y>.7){e.air=true;e.airT=0;e.vy=Math.min(e.speed*T.launch,T.vmax);
+      e.airMax=(e.vy+Math.sqrt(e.vy*e.vy+2*GRAV*e.y))/GRAV;return {launch:true,side:true,r};}}
   e.y=0;return null;
 }
 
 // ---------------------------------------------------------------- tricks
 // 360: double-tap brake. On the ground it pays out at once; in the air it joins the jump's combo.
 function startSpin(dir){
-  const p=player;if(p.spin||p.wreck>0||G.mode!=='race')return;
+  const p=player,s=p.air&&p.stunt;if(p.spin||p.wreck>0||G.mode!=='race'||s&&s.t==='roll'&&!s.fixed)return; // (not while the car is tipping over)
+  // pressed on a corkscrew, or just before its lip: the spin waits for the take-off, so it's done in the air
+  if(!p.air){const q=RAMPS.find(q=>{if(!q.T.roll||q.br!==p.br||Math.abs(p.x-q.x)>=q.T.w/2+WHEEL)return false;const to=q.T.len-dAlong(q.br,posOf(p),q.s);return to>=0&&to<Math.max(q.T.len,p.speed*.35);});
+    if(q){p.spinQ={dir:dir||1,t:G.raceTime};nitroOff(true);endDrift(true);return;}}
   p.spin={dir:dir||1,t:0,dur:p.air?.55:.7};
+  if(s&&s.t==='roll'){flatten(p,0);p.spin.dur=clamp(p.airMax-p.airT-.25,.35,.65);}
   nitroOff(true); // a 360 ends the nitro (hit it again mid-spin to come out of the spin on nitro)
   if(!p.air){p.speed*=.98;endDrift(true);}
 }
 function brakeTap(){
   const p=player;if(G.mode!=='race'||G.paused)return;const now=G.raceTime;
-  if(now-p.lastBrakeTap<.3){p.lastBrakeTap=-9;startSpin(Math.abs(steerIn())>.2?Math.sign(steerIn()):(p.vx>.5?1:p.vx<-.5?-1:1));}else{p.lastBrakeTap=now;p.driftArm=now;if(p.nitroLevel)nitroOff();} // braking (or drifting) ends the nitro
+  if(now-p.lastBrakeTap<.3){p.lastBrakeTap=-9;startSpin(Math.abs(steerIn())>.2?Math.sign(steerIn()):(p.vx>.5?1:p.vx<-.5?-1:1));}else{p.lastBrakeTap=now;p.driftArm=now;if(p.air&&p.stunt&&p.stunt.fixed&&p.airMax-p.airT>.6)p.stunt.hold=.3; // (the first tap checks a barrel roll for a moment, in case a second makes it a 360)
+    if(p.nitroLevel)nitroOff();} // braking (or drifting) ends the nitro
 }
 function trickPayout(list,T){
   const p=player,spins=list.filter(x=>x==='360').length,rolls=list.filter(x=>x==='BARREL ROLL').length,n=list.length;
@@ -3979,7 +4001,7 @@ function knockTraffic(t,src){
   t.ang.set((rnd()-.5)*10,(rnd()-.5)*8,(rnd()-.5)*12).multiplyScalar(t.big?.4:1);t.flying=2.4;
 }
 function wreckPlayer(){
-  const p=player;p.wreck=1.1;p.drift=false;p.dLvl=0;p.exitT=0;p.nitroLevel=0;p.spin=null;p.stunt=null;p.settle=null;p.tricks=[];p.speed*=.5;p.stats.wrecks++;
+  const p=player;p.wreck=1.1;p.drift=false;p.dLvl=0;p.exitT=0;p.nitroLevel=0;p.spin=null;p.stunt=null;p.settle=null;p.spinQ=null;p.tricks=[];p.speed*=.5;p.stats.wrecks++;
   toast('WRECKED','danger');G.shake=1.2;sfx('crash');
 }
 function shockwave(){
@@ -4261,9 +4283,10 @@ function updatePlayer(dt){
   }
   if(p.oob){updateOOB(p,dt);return;}
   if(p.ghost>0)p.ghost-=dt;
-  if(p.spin){p.spin.t+=dt;if(!p.air&&!p.nitroLevel)p.speed=Math.max(20,p.speed-12*dt); // nitro hit mid-spin keeps the speed up
+  if(p.spin){if(!(p.air&&p.stunt&&p.stunt.t==='flat'&&Math.abs(wrapA(p.stunt.ang))>.9))p.spin.t+=dt; // (pressed late in a roll: the car rights itself first, then spins)
+    if(!p.air&&!p.nitroLevel)p.speed=Math.max(20,p.speed-12*dt); // nitro hit mid-spin keeps the speed up
     if(!p.air&&rnd()<.7){sampleE(p);emit(_e1.copy(TS.p).addScaledVector(TS.r,p.x).addScaledVector(TS.u,.4),_e2.set((rnd()-.5)*3,1.5,(rnd()-.5)*3).addScaledVector(TS.f,p.speed*.3),.8,1,4,0xd8d0e0,false);}
-    if(p.spin.t>=p.spin.dur){p.spin=null;if(p.air)p.tricks.push('360');else trickPayout(['360'],null);}}
+    if(p.spin.t>=p.spin.dur){p.spin=null;if(p.air)p.tricks.push('360');else{p.spunT=G.raceTime;trickPayout(['360'],null);}}}
 
   // nitro
   if(p.nitroLevel>0){p.nitro-=BURN[p.nitroLevel]/p.spec.nitro*dt;if(p.nitro<=0){p.nitro=0;p.nitroLevel=0;}}
@@ -4298,10 +4321,19 @@ function updatePlayer(dt){
   if(ev&&ev.launch){
     if(ev.chain&&p.tricks.length)trickPayout(p.tricks,p.rampType); // straight from one jump into the next: the first one's tricks still count
     const r=ev.r,T=r.T,off=p.x-r.x,rolling=ev.chain&&p.stunt&&p.stunt.t==='roll';p.tricks=[];p.rampType=T;p.purple=!!T.roll;
-    // a twist ramp is built to roll you: its twist turns the car exactly once in the time it will be in the air (from the
-    // launch), so taken properly it always lands on its wheels, and steering in the air doesn't touch it. Clipping a
-    // normal ramp with one side's wheels is the roll that can go wrong. (A roll already going carries on.)
-    if(!rolling){p.stunt=T.roll?twistRoll(r.flip,p.airMax):edgeRoll(r,off,p.vy);if(p.stunt.t==='roll')p.stunt.ang=0;}
+    // a twist ramp is built to roll you: its twist turns the car a whole number of times in the time it will be in the air
+    // (from the launch), so taken properly it always lands on its wheels, and steering in the air doesn't touch it. Any ramp
+    // taken badly (crooked, or half off its edge) tips the car on top of that, and where that leaves it when it comes down
+    // decides it: steering the other way in the air can save it. (A roll already going carries on.)
+    const tip=tipRate(p,r,ev.side),bad=Math.abs(tip)>.35;if(ev.side)p.purple=false;
+    // a 360 asked for on the way up, or only just finished, takes the place of the barrel roll
+    if(T.roll&&!ev.side&&!bad&&!p.spin){const q=p.spinQ&&G.raceTime-p.spinQ.t<1?p.spinQ.dir:G.raceTime-(p.spunT??-9)<1?1:0;if(q)p.spin={dir:q,t:0,dur:clamp(p.airMax-.25,.45,.7)};}p.spinQ=null;p.spunT=-9;
+    if(!rolling){const a0=p.stunt&&p.stunt.t==='flat'?wrapA(p.stunt.ang):T.roll?r.flip*LEAN:0;
+      if(T.roll&&!ev.side){p.stunt=twistRoll(r.flip,p.airMax,LEAN);p.stunt.ang=a0;
+        if(bad){const w=r.flip*p.stunt.w+tip;p.stunt={t:'roll',dir:Math.sign(w)||1,w:Math.abs(w),ang:a0,slant:true};}
+        else if(p.spin)flatten(p,0);}
+      else p.stunt=bad?{t:'roll',dir:Math.sign(tip),w:Math.abs(tip),ang:a0}:{t:'jump'};
+      if(bad&&p.airMax>.5)toast('TIPPING OVER','danger','STEER '+(tip>0?'LEFT':'RIGHT')+' TO LEVEL OUT');}
     // straight into another jump mid-roll: a twist roll re-times itself to finish its turn on the new landing
     else if(p.stunt.fixed){const ang=p.stunt.ang;p.stunt=twistRoll(p.stunt.dir,p.airMax,Math.abs(ang));p.stunt.ang=ang;}
     if(p.drift)endDrift();p.yawR=0;
@@ -4312,16 +4344,19 @@ function updatePlayer(dt){
   // a car that landed on its side tips back onto its wheels over half a second
   if(p.settle){p.settle.t+=dt;if(p.settle.t>=.5)p.settle=null;}
   // a roll turns at its own rate; in the air, steering with it speeds it up and against it slows it, to land it upright
-  if(p.air&&p.stunt&&p.stunt.t==='roll')p.stunt.ang+=p.stunt.dir*(p.stunt.w+(p.stunt.fixed?0:steer*p.stunt.dir*1.2))*dt;
+  if(p.air&&p.stunt&&p.stunt.hold>0){p.stunt.hold-=dt;if(p.stunt.hold<=0){const ang=p.stunt.ang;p.stunt=twistRoll(p.stunt.dir,p.airMax-p.airT,Math.abs(ang));p.stunt.ang=ang;}} // (only one tap: the roll goes on)
+  else if(p.air&&p.stunt&&p.stunt.t==='roll'){const q=p.stunt;if(q.fixed){q.k+=dt/q.T;q.ang+=q.dir*q.w*rollEase(q.k-dt/q.T/2)*dt;}else q.ang+=q.dir*(q.w+steer*q.dir*2)*dt;}
+  if(p.air&&p.stunt&&p.stunt.t==='flat')flatStep(p,dt);
   if(ev&&ev.landed){
     if(p.airT>.35)feed('AIR TIME '+p.airT.toFixed(2)+' S');
-    // landing a roll: upside down (more than 120 degrees off upright) is a wreck. On its side the car tips back onto its
+    // landing a roll: past its side (more than 105 degrees off upright) is a wreck. On its side the car tips back onto its
     // wheels and carries on, a little slower; within 50 degrees it's a clean landing. A roll that got most of the way round
     // (to its side or better) still counts as a barrel roll
-    if(p.stunt&&p.stunt.t==='roll'){const a=Math.abs(wrapA(p.stunt.ang)),turned=Math.abs(p.stunt.ang)>Math.PI*2-120/57.3;
-      if(a>120/57.3&&racing&&p.ghost<=0){p.tricks=[];p.spin=null;wreckPlayer();toast('LANDED ON THE ROOF','danger','LEVEL IT OUT BEFORE YOU LAND');}
+    if(p.stunt&&p.stunt.t==='roll'){const a=Math.abs(wrapA(p.stunt.ang)),turned=Math.abs(p.stunt.ang)>Math.PI*2-ROOF;
+      if(a>ROOF&&racing&&p.ghost<=0){p.tricks=[];p.spin=null;wreckPlayer();toast('LANDED ON THE ROOF','danger','HIT RAMPS SQUARE ON');}
       else{if(a>50/57.3){p.settle={a:wrapA(p.stunt.ang),t:0};p.speed*=.85;G.shake=Math.max(G.shake,.8);sfx('knock');if(!turned)toast('SAVED IT','plain','LANDED ON ITS SIDE');}
         if(turned)for(let i=Math.max(1,Math.round(Math.abs(p.stunt.ang)/(Math.PI*2)));i>0;i--)p.tricks.push('BARREL ROLL');}}
+    else if(p.stunt&&p.stunt.t==='flat'){for(let i=p.stunt.turns;i>0;i--)p.tricks.push('BARREL ROLL');p.settle={a:wrapA(p.stunt.ang),t:0};}
     G.shake=Math.max(G.shake,.4);sfx('land',ev.impact||6);p.svy=(p.svy||0)-Math.min(11,(ev.impact||6)*.6)*(.7+.3*p.spec.mass);p.jolt=(p.jolt||0)-Math.min(4,(ev.impact||6)*.2)*(.7+.3*p.spec.mass);
     sampleE(p);const wp=_e1.copy(TS.p).addScaledVector(TS.r,p.x);for(let i=0;i<8;i++)emit(wp,_e2.set((rnd()-.5)*6,rnd()*2,(rnd()-.5)*6),.7,1,3.5,0x6a5a70,false);
     if(p.spin){p.spin=null;p.speed*=.8;p.tricks=[];G.shake=.9;toast('SLOPPY LANDING','danger','FINISH THE SPIN BEFORE YOU LAND');}
@@ -4467,8 +4502,9 @@ function updateRivals(dt){
     if(Math.abs(wrapD(r.s,player.s))<170)tyreSmoke(r,dt,racing);
     surfaceFx(r);
     const ev=rampStep(r,dt);
-    if(ev&&ev.launch){r.stunt=ev.r.T.roll?{t:'roll',dir:ev.r.flip}:edgeRoll(ev.r,r.x-ev.r.x);
-      if(r.airMax>.8&&rnd()<.45)r.spin={dir:rnd()<.5?-1:1,t:0,dur:.55};}
+    if(ev&&ev.launch){r.stunt=ev.r.T.roll?{t:'roll',dir:ev.r.flip,slant:true}:{t:'jump'};
+      if(r.airMax>.8&&rnd()<.45){r.spin={dir:rnd()<.5?-1:1,t:0,dur:.55};if(ev.r.T.roll)r.stunt={t:'flat',dir:ev.r.flip,ang:ev.r.flip*LEAN,v:0,turns:0};}}
+    if(r.air&&r.stunt&&r.stunt.t==='flat')flatStep(r,dt);
     if(r.spin){r.spin.t+=dt;if(r.spin.t>=r.spin.dur)r.spin=null;}
     if(ev&&ev.launch){if(r.drift)endDrift(true,r);r.yawR=0;}
     if(ev&&ev.landed){r.stunt=null;r.spin=null;r.svy=(r.svy||0)-Math.min(11,(ev.impact||6)*.6)*(.7+.3*r.spec.mass);}
@@ -4569,6 +4605,7 @@ function collisions(){
 
 // ---------------------------------------------------------------- pose cars
 const p_brk=e=>(e.brakeT||0)>.05||!!e.drift;
+const _tQ=new THREE.Quaternion(),_tV=new THREE.Vector3(),SLANT=.34;
 function poseRacer(e,dt){
   const c=e.car,b=c.body,own=e.isPlayer||e.phys&&!e.remote&&G.mode!=='menu'; // (own: a car driven by carPhysics here)
   placeAt(c.g,e.br,posOf(e),e.x,e.br<0?0:.03);
@@ -4587,16 +4624,23 @@ function poseRacer(e,dt){
     // on springs, so it takes a set in a bend, rocks back out of it, and nods as the brakes come on and off
     const d=Math.min(dt,.05);for(let i=0;i<2;i++){e.rlV=(e.rlV||0)+(K*(rT-(e.rl||0))-1.05*Math.sqrt(K)*(e.rlV||0))*d/2;e.rl=(e.rl||0)+e.rlV*d/2;
       e.ptV=(e.ptV||0)+(K*(pT-(e.pt||0))-.95*Math.sqrt(K)*(e.ptV||0))*d/2;e.pt=(e.pt||0)+e.ptV*d/2;}
-    roll=e.rl;if(!e.air&&!e.ramp)pitch=e.pt;
+    roll=e.rl;
+    // (the nose comes up onto a ramp and over its lip smoothly, not in one frame)
+    e.rpT=lerp(e.rpT||0,e.air||e.ramp?pitch:0,Math.min(1,dt*(e.air||e.ramp?10:16)));pitch=e.air||e.ramp?e.rpT:e.pt+e.rpT;
     c.wheels.forEach(w=>{if(w.userData.front)w.rotation.y=-(e.delta||0)*1.4;});
   }
-  if(e.stunt&&e.air&&e.stunt.t!=='jump'){
-    const k=clamp(e.airT/((e.airMax||1)*.85),0,1),ang=e.stunt.ang!==undefined?e.stunt.ang:(1-Math.pow(1-k,2.2))*Math.PI*2*e.stunt.dir;
-    if(e.stunt.t==='roll')roll+=ang;else yaw-=ang;
-  }
+  if(own&&e.ramp&&e.ramp.T.roll){const k=clamp(dAlong(e.ramp.br,posOf(e),e.ramp.s)/e.ramp.T.len,0,1);roll+=e.ramp.flip*LEAN*k*k*(3-2*k);} // (the corkscrew's deck tilts as it climbs)
+  // in the air a roll turns the car about a line that runs along the road; off a corkscrew that line is slanted toward the
+  // ramp's low side, so the nose lifts and swings out to the side as the car goes over, and comes back straight with the wheels
+  const turn=e.air&&e.stunt&&e.stunt.t!=='jump'?e.stunt:null;let tA=0;
+  if(turn){
+    const k=clamp(e.airT/(e.airMax||1),0,1);tA=turn.ang!==undefined?turn.ang:(LEAN+(k-Math.sin(k*Math.PI*2)*.5/(Math.PI*2))*(Math.PI*2-LEAN))*turn.dir;
+    e.slant=lerp(e.slant||0,turn.slant?SLANT*clamp((e.airMax-e.airT)/.25,0,1):0,Math.min(1,dt*9));
+  }else e.slant=0;
   if(e.settle){const k=clamp(e.settle.t/.5,0,1);roll+=e.settle.a*(1-k)*(1-k);}
   if(e.spin){const k=clamp(e.spin.t/e.spin.dur,0,1);yaw-=(k<.5?2*k*k:1-Math.pow(2-2*k,2)/2)*Math.PI*2*e.spin.dir;}
-  b.rotation.set(pitch,yaw,roll);
+  b.rotation.set(turn?0:pitch,yaw,roll);
+  if(turn)b.quaternion.premultiply(_tQ.setFromAxisAngle(_tV.set(-turn.dir*Math.sin(e.slant),0,Math.cos(e.slant)),tA)).premultiply(_tQ.setFromAxisAngle(_tV.set(1,0,0),pitch)); // (a 360 spins inside the tilt)
   // the body moves on its suspension, not the wheels: each one is moved back by as much as the body carries it off the road
   // (as far as its travel goes), and hangs down a little in the air
   if(own){const free=e.air||e.ramp||e.stunt||e.settle,sy=clamp(e.sy||0,-.2,.18),sr=Math.sin(roll),sp=Math.sin(pitch),cy=Math.cos(yaw),sn=Math.sin(yaw);
